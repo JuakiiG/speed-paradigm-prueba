@@ -1,0 +1,2 @@
+# Keep LF everywhere: the app is built and deployed on Linux (Vercel)
+* text=auto eol=lf
