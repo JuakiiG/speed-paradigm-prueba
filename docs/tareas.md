@@ -6,7 +6,11 @@
 | Id | Tarea | Requisitos | Estado | Informe final |
 |---|---|---|---|---|
 | T-00 | Preparación: oráculo, Vitest y Supabase local | base de R1–R3, R5 | **aprobada** (ronda 2); criterio 1 en Linux pendiente (H4) → T-01 | [ronda 1 · RECHAZADO](revisiones/T-00-ronda-1.md) · [ronda 2 · APROBADO](revisiones/T-00-ronda-2.md) |
-| T-01 | CI en GitHub Actions (Ubuntu): `npm run verify` con Supabase local en cada push; cierra H4 de T-00 | R5 | pendiente | — |
+| T-01 | CI en GitHub Actions (Ubuntu): `npm run verify` con Supabase local en cada push; cierra H4 de T-00 | R5 | pendiente (necesita el repositorio en GitHub) | — |
+| T-02 | Tiendas y productos con RLS: cada usuario, solo su tienda | R3 | **aprobada** (ronda 2), con 4 menores → T-02b y T-03 | [ronda 1 · RECHAZADO](revisiones/T-02-ronda-1.md) · [ronda 2 · APROBADO](revisiones/T-02-ronda-2.md) |
+| T-02b | Endurecer pruebas del esquema: la PK de `shop_members` por lectura de `pg_constraint` (R2-1); el `with check` comparado por expresión completa (R2-3); rechazar nombres de tienda de caracteres invisibles U+200B, U+FEFF y U+180E (R2-2, decisión del orquestador) | R3 | pendiente | — |
+| T-03 | Reserva atómica e idempotente (función SQL). Incluye traducir a mensajes de dominio los errores de la base que lleguen al cliente, también los de SKU duplicado (R2-4) | R1, R2 | pendiente | — |
+| T-04 | Confirmar (pedido), cancelar y caducar reservas | R1 | pendiente | — |
 
 ---
 
@@ -39,3 +43,38 @@ con una sola orden que dice `LIMPIO` o `NO LIMPIO`.
 **Excepción**: tarea de infraestructura, sin prueba roja previa (ver `CLAUDE.md`).
 
 **Fuera de alcance**: esquema de negocio, Testing Library, validación de entrada (llegan con sus tareas).
+
+---
+
+## T-02 · Tiendas y productos con RLS
+
+**Objetivo**: que cada usuario tenga una tienda y gestione sus productos, sin poder ver ni tocar nada de otra
+tienda, garantizado por la base de datos (RLS) y no solo por la app.
+
+**Criterios de aceptación**:
+
+1. **Esquema por migración** en `supabase/migrations/`: tablas `shops`, `shop_members` (un usuario pertenece a una
+   sola tienda: `user_id` único) y `products` (`shop_id`, `name`, `sku` único **dentro de la tienda**,
+   `price_cents` entero ≥ 0, `stock_on_hand` entero ≥ 0, `stock_reserved` entero ≥ 0 y ≤ `stock_on_hand`,
+   `low_stock_threshold` entero ≥ 0, marcas de tiempo). Identificadores en inglés. → *`npx supabase db reset` aplica
+   todo desde cero sin errores.*
+2. **Alta de tienda**: una función SQL `create_shop(name)` que, para el usuario autenticado sin tienda, crea la tienda
+   y su pertenencia en una sola transacción. Segundo intento del mismo usuario → error; sin sesión → error.
+   → *Pruebas en `tests/db/`.*
+3. **RLS en todas las tablas**, con políticas separadas por operación. Un usuario: ve y modifica solo los productos
+   de su tienda; ve solo su propia fila de `shop_members` y su tienda; no puede crear un producto con el `shop_id` de
+   otra tienda ni cambiar el `shop_id` de un producto suyo. → *Consulta de `pg_tables`/`pg_policies`: ninguna tabla
+   de `public` sin RLS.*
+4. **Aislamiento con dos** (R3): dos usuarios de dos tiendas. Cada uno lee y modifica sus productos (**control
+   positivo**) y obtiene 0 filas de lo ajeno al leer, 0 filas afectadas al actualizar o borrar lo ajeno, y error al
+   insertar en la tienda ajena. Sin sesión: 0 filas. → *Pruebas en `tests/db/` que primero fallan.*
+5. **Restricciones en la base**: un `insert`/`update` directo con stock negativo, reservado mayor que el físico,
+   precio negativo o SKU repetido en la misma tienda es rechazado por la base (el mismo SKU en otra tienda, aceptado).
+   → *Pruebas en `tests/db/`.*
+6. **Tipos generados** de la base en `src/lib/supabase/database.types.ts` (`npx supabase gen types typescript
+   --local`), no escritos a mano.
+7. `npm run verify` → `LIMPIO`.
+
+**Prueba roja**: obligatoria (las pruebas de aislamiento y restricciones se ven fallar antes de la migración).
+
+**Fuera de alcance**: reservas y pedidos (T-03, T-04), interfaz, capa de datos de la app.

@@ -103,6 +103,10 @@ T-00 esté APROBADA, ninguna otra tarea arranca.
 - Los usuarios de prueba se crean con `signUp` (clave pública) en Supabase local; cada fichero de prueba crea los
   suyos con correos únicos. **`service_role` no se usa tampoco en las pruebas.**
 - `npx supabase db reset` es un paso aparte, nunca dentro de una prueba.
+- **Pruebas del esquema** (decisión del orquestador en T-02, ronda 2): las invariantes que un cliente no puede observar
+  (una restricción, un `search_path`, un `with check`) se comprueban leyendo el catálogo con `npx supabase db query`
+  contra **Supabase local**. Solo en `tests/db/`, solo para comprobar el esquema (nunca para preparar datos de otras
+  pruebas), sin credenciales en el código y sin imprimirlas. El comportamiento se sigue probando como usuario real.
 
 ## Definición de «hecho» (una tarea)
 
