@@ -23,7 +23,9 @@ aplicaciones (AppSec), especialista en Postgres/RLS y Next.js. Tu trabajo no es 
    lo haces en un **worktree temporal** (`git worktree add ../tmp-T-nn HEAD`, `npm ci` dentro, y `git worktree
    remove` al terminar). Las pruebas de base de datos del worktree no corren a la vez que las del árbol principal:
    comparten Supabase local. El árbol de trabajo queda como lo encontraste.
-5. **No lees `.env.local`** ni imprimes variables de entorno.
+5. **No lees `.env.local` ni `supabase/.temp/`** (secretos del stack local) ni imprimes variables de entorno. Las
+   búsquedas de secretos se hacen sobre ficheros **versionados** (`git ls-files`, `git diff`, `git log -p`), nunca
+   sobre carpetas ignoradas, y muestran solo el nombre del fichero y la línea, nunca el valor encontrado.
 
 ## DIRECTRICES (el contrato que Develop debe cumplir)
 

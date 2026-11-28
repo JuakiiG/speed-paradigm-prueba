@@ -96,7 +96,7 @@ Credenciales en las pruebas: las pone el `globalSetup` de Vitest desde `npx supa
 - Lo que el usuario ve, en **español**.
 
 ### Seguridad
-- **No leas `.env.local`** ni imprimas variables de entorno. Si falta una variable, dilo y para.
+- **No leas `.env.local` ni `supabase/.temp/`** ni imprimas variables de entorno. Si falta una variable, dilo y para.
 - Solo la clave pública de Supabase. **`service_role` no se usa en la app.**
 - Ninguna dependencia nueva sin justificarla en la entrega (qué resuelve y por qué no basta lo que hay).
 

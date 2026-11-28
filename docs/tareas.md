@@ -8,9 +8,10 @@
 | T-00 | Preparación: oráculo, Vitest y Supabase local | base de R1–R3, R5 | **aprobada** (ronda 2); criterio 1 en Linux pendiente (H4) → T-01 | [ronda 1 · RECHAZADO](revisiones/T-00-ronda-1.md) · [ronda 2 · APROBADO](revisiones/T-00-ronda-2.md) |
 | T-01 | CI en GitHub Actions (Ubuntu): `npm run verify` con Supabase local en cada push; cierra H4 de T-00 | R5 | pendiente (necesita el repositorio en GitHub) | — |
 | T-02 | Tiendas y productos con RLS: cada usuario, solo su tienda | R3 | **aprobada** (ronda 2), con 4 menores → T-02b y T-03 | [ronda 1 · RECHAZADO](revisiones/T-02-ronda-1.md) · [ronda 2 · APROBADO](revisiones/T-02-ronda-2.md) |
-| T-02b | Endurecer pruebas del esquema: la PK de `shop_members` por lectura de `pg_constraint` (R2-1); el `with check` comparado por expresión completa (R2-3); rechazar nombres de tienda de caracteres invisibles U+200B, U+FEFF y U+180E (R2-2, decisión del orquestador) | R3 | pendiente | — |
-| T-03 | Reserva atómica e idempotente (función SQL). Incluye traducir a mensajes de dominio los errores de la base que lleguen al cliente, también los de SKU duplicado (R2-4) | R1, R2 | pendiente | — |
+| T-02b | Endurecer pruebas del esquema: la PK de `shop_members` por lectura de `pg_constraint` (R2-1); el `with check` comparado por expresión completa (R2-3); rechazar nombres de tienda (y claves de idempotencia) de caracteres invisibles U+200B, U+FEFF y U+180E (R2-2, decisión del orquestador); reescribir «rechaza un update directo que deja el reservado por encima del físico», que desde T-03 falla por permiso y no por la restricción | R3 | pendiente | — |
+| T-03 | Reserva atómica e idempotente (función SQL) | R1, R2 | en curso | — |
 | T-04 | Confirmar (pedido), cancelar y caducar reservas | R1 | pendiente | — |
+| T-05 | Capa de datos y Server Actions (auth + validación + resultado tipado). Incluye traducir a mensajes de dominio los errores de la base, también los de SKU duplicado (R2-4 de T-02) | R1–R3 | pendiente | — |
 
 ---
 
@@ -78,3 +79,38 @@ tienda, garantizado por la base de datos (RLS) y no solo por la app.
 **Prueba roja**: obligatoria (las pruebas de aislamiento y restricciones se ven fallar antes de la migración).
 
 **Fuera de alcance**: reservas y pedidos (T-03, T-04), interfaz, capa de datos de la app.
+
+---
+
+## T-03 · Reserva atómica e idempotente
+
+**Objetivo**: que reservar stock sea imposible de romper: nunca se reserva más de lo disponible, ni con muchas
+peticiones a la vez, y una reserva repetida (doble clic, reintento de red) se registra una sola vez.
+
+**Criterios de aceptación**:
+
+1. **Tabla `reservations`** por migración nueva: `shop_id`, `product_id`, `quantity` entero > 0, `status`
+   (`pending`, `confirmed`, `cancelled`, `expired`), `idempotency_key` no vacía, `expires_at`, `created_by`, marcas de
+   tiempo; `unique (shop_id, idempotency_key)`; la reserva y su producto son de la misma tienda (garantizado por la
+   base). RLS: cada usuario **lee** solo las reservas de su tienda; **ningún cliente** inserta, modifica ni borra
+   directamente (solo a través de la función). → *Catálogo + pruebas como usuario real.*
+2. **Función `reserve_stock(product_id, quantity, idempotency_key)`** que, en una sola transacción, comprueba y
+   aparta el stock con una actualización condicional (`stock_on_hand - stock_reserved >= quantity`) y crea la reserva
+   `pending` con caducidad. Devuelve la reserva. → *Pruebas en `tests/db/`.*
+3. **Concurrencia (R1)**: con stock disponible 5, **10 reservas simultáneas** de 1 unidad (usuarios de la misma
+   tienda o el mismo usuario con claves distintas): exactamente 5 aceptadas, 5 rechazadas con el error de dominio
+   «stock insuficiente», `stock_reserved = 5` y nunca negativo. La prueba se ejecuta **3 veces** seguidas en verde.
+4. **Idempotencia (R2)**: la misma clave, en serie **y 5 a la vez**, crea **una** reserva y aparta el stock **una**
+   vez; todas las llamadas devuelven la misma reserva. La misma clave con otro producto u otra cantidad → error de
+   dominio «clave de idempotencia ya usada con otros datos».
+5. **Aislamiento**: reservar un producto de otra tienda → el mismo error que un producto inexistente (no se revela
+   que existe); sin sesión → error de permiso.
+6. **Entradas inválidas** rechazadas por la función con error de dominio: cantidad 0, negativa, decimal o mayor de
+   10.000; clave vacía, solo espacios o de más de 100 caracteres.
+7. **Errores de dominio**: la función no deja salir texto de Postgres en los casos esperados (códigos y mensajes
+   propios, documentados en la migración).
+8. Tipos regenerados y `npm run verify` → `LIMPIO`.
+
+**Prueba roja**: obligatoria (concurrencia e idempotencia se ven fallar antes de la función).
+
+**Fuera de alcance**: confirmar, cancelar y caducar (T-04); capa de datos e interfaz (T-05 y siguientes).
