@@ -134,6 +134,25 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"reserve_stock":
+{ Args: { "p_idempotency_key": string,"p_product_id": string,"p_quantity": number }; Returns: {
+              "created_at": string,
+"created_by": string,
+"expires_at": string,
+"id": string,
+"idempotency_key": string,
+"product_id": string,
+"quantity": number,
+"shop_id": string,
+"status": string,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "reservations"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "reserve_stock_checked":
 { Args: { "p_idempotency_key": Json,"p_product_id": Json,"p_quantity": Json }; Returns: {
               "created_at": string,

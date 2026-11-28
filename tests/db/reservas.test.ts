@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import type { Json } from "../../src/lib/supabase/database.types";
-import { createShopFor, insertProduct, setUpTwoShops, signUpUser, type TestUser } from "./support/fixtures";
-import { postReserve, reserveBody, type ReserveOutcome } from "./support/reserve";
+import { createAnonClient, createShopFor, insertProduct, setUpTwoShops, signUpUser, type TestUser } from "./support/fixtures";
+import { reserveStock, type ReserveOutcome } from "./support/reserve";
 
 // Domain errors of reserve_stock (fixed in its migrations). A client sees the code and the message,
 // never Postgres text: a failing test here means the function leaked something it should not.
@@ -15,10 +14,9 @@ const DOMAIN = {
   reservedProduct: { code: "RS006", message: "El producto tiene reservas y no se puede borrar" },
 };
 
-// Reserves as the user over HTTP, or without a session when `caller` is null. The three arguments are
-// JSON values, so any value a client can send reaches the function (ronda 2, H1 and H4).
-async function reserve(caller: TestUser | null, productId: Json, quantity: Json, key: Json): Promise<ReserveOutcome> {
-  return postReserve(caller ? caller.accessToken : null, reserveBody(productId, quantity, key));
+// Reserves through supabase-js, as the app will. `caller` null means no session (anon key only).
+async function reserve(caller: TestUser | null, productId: string, quantity: number, key: string): Promise<ReserveOutcome> {
+  return reserveStock(caller ? caller.client : createAnonClient(), productId, quantity, key);
 }
 
 // Reads the owner's view of the product stock. A missing row is a failed setup, not a stock value.
@@ -268,7 +266,9 @@ describe("reserve_stock: aislamiento y permisos (T-03 · criterio 5, R3)", () =>
 });
 
 describe("reserve_stock: entradas inválidas (T-03 · criterios 6 y 7)", () => {
-  it.each([0, -1, 1.5, 10001])("rechaza la cantidad %s con el error de dominio y no toca el stock", async (quantity) => {
+  // 1.5 is not left out by accident: PostgREST casts the argument to integer before the function runs and
+  // answers 22P02 (SEG-05, platform answer to a value the typed app never sends). T-05 validates it first.
+  it.each([0, -1, 10001])("rechaza la cantidad %s con el error de dominio y no toca el stock", async (quantity) => {
     const { alice, aliceShopId } = await setUpTwoShops();
     const productId = await insertProduct(alice, aliceShopId, "QTY-1", 10);
 
@@ -296,53 +296,6 @@ describe("reserve_stock: entradas inválidas (T-03 · criterios 6 y 7)", () => {
     const result = await reserve(alice, productId, 10000, "k".repeat(100));
     expect(result.error).toBeNull();
     expect(await stockOf(alice, productId)).toEqual({ stock_on_hand: 10000, stock_reserved: 10000 });
-  });
-});
-
-// Ronda 2 (Testing H1, H4): any JSON value a client sends must end in a domain error, never in a
-// Postgres type error. Each row is a value of the wrong type for that argument.
-describe("reserve_stock: tipos inesperados (T-03 ronda 2 · H1, H4, SEG-05)", () => {
-  it.each<Json>([true, 123, "no-es-uuid", "00000000-0000-0000-0000-00000000000G", [1], {}, null])(
-    "un producto con id %j da el error de producto no encontrado (RS004)",
-    async (productId) => {
-      const { alice, aliceShopId } = await setUpTwoShops();
-      await insertProduct(alice, aliceShopId, "TYPE-P", 10);
-
-      const result = await reserve(alice, productId, 1, "tipo-producto");
-      expect(result.error).toEqual(DOMAIN.product);
-    },
-  );
-
-  it.each<Json>([true, "5", "1e2", [1], {}, null])(
-    "una cantidad %j (no número JSON) da el error de cantidad (RS001)",
-    async (quantity) => {
-      const { alice, aliceShopId } = await setUpTwoShops();
-      const productId = await insertProduct(alice, aliceShopId, "TYPE-Q", 10);
-
-      const result = await reserve(alice, productId, quantity, "tipo-cantidad");
-      expect(result.error).toEqual(DOMAIN.quantity);
-      expect(await stockOf(alice, productId)).toEqual({ stock_on_hand: 10, stock_reserved: 0 });
-    },
-  );
-
-  it.each<Json>([["a"], 12345, {}, true, null])(
-    "una clave %j que no es texto da el error de clave (RS002) y no crea reserva",
-    async (key) => {
-      const { alice, aliceShopId } = await setUpTwoShops();
-      const productId = await insertProduct(alice, aliceShopId, "TYPE-K", 10);
-
-      const result = await reserve(alice, productId, 1, key);
-      expect(result.error).toEqual(DOMAIN.key);
-      expect(await reservationsOf(alice, productId)).toEqual([]);
-    },
-  );
-
-  it("control: con los tipos correctos la misma llamada sí reserva", async () => {
-    const { alice, aliceShopId } = await setUpTwoShops();
-    const productId = await insertProduct(alice, aliceShopId, "TYPE-OK", 10);
-
-    const result = await reserve(alice, productId, 1, "tipo-correcto");
-    expect(result.error).toBeNull();
   });
 });
 

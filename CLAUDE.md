@@ -16,6 +16,17 @@ Las **DIRECTRICES** de `testing.md` son el contrato de calidad. Develop las cump
 directriz no se puede cumplir, se discute y se cambia **antes** de la tarea, nunca en medio de una revisión para que
 algo pase.
 
+## Prioridades (mandan sobre cualquier tarea)
+
+1. **Los requisitos de la prueba primero** (R1–R5): antes de abrir una tarea, comprueba a cuál sirve. Lo que no sirve a
+   ninguno no se hace, por bueno que parezca.
+2. **No complicar**: la solución estándar de la pila (Next.js + Supabase) antes que una propia. Si una revisión empuja
+   a bajar capa tras capa por un caso que la app nunca produce, se para: el problema suele ser el alcance de la
+   directriz, y eso lo corrige el orquestador **antes** de la siguiente tarea (lección de T-03, rondas 1–4).
+3. Al decidir, por este orden de peso: **seguridad real** (aislamiento, privilegios, validación en el servidor),
+   **usabilidad** (lo que ve y hace el usuario) y **escalabilidad** (que la lógica crítica viva en la base y no dependa
+   de una sola instancia).
+
 ## El producto
 
 App de gestión para tiendas pequeñas. Cada usuario pertenece a **una tienda** y solo ve los datos de su tienda.

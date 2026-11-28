@@ -169,19 +169,19 @@ describe("borrado de productos con reservas en el catálogo (T-03 ronda 2 · H6)
   });
 });
 
-// Ronda 3 (Testing R2-1): one public reserve_stock, with a single unnamed text parameter. The jsonb
-// signature of round 2 must not stay reachable through PostgREST under the same name.
-describe("API de reserva: una sola firma pública (T-03 ronda 3)", () => {
-  it("reserve_stock existe una sola vez, con un único parámetro sin nombre de tipo bytea", async () => {
+// T-03b: one public reserve_stock, with the three typed arguments of the app (uuid, integer, text).
+// No other overload may stay reachable through PostgREST under the same name.
+describe("API de reserva: una sola firma pública tipada (T-03b · criterio 1)", () => {
+  it("reserve_stock existe una sola vez, con (p_product_id uuid, p_quantity integer, p_idempotency_key text)", async () => {
     const result = await runLocalSql(
-      "select count(*)::int as overloads, bool_and(p.pronargs = 1) as one_arg, " +
-        "bool_and(p.proargtypes[0] = 'bytea'::regtype) as bytea_arg, " +
-        "bool_and(p.proargnames is null) as unnamed " +
+      "select count(*)::int as overloads, " +
+        "coalesce(bool_and(pg_get_function_identity_arguments(p.oid) = " +
+        "'p_product_id uuid, p_quantity integer, p_idempotency_key text'), false) as typed " +
         "from pg_proc p join pg_namespace s on s.oid = p.pronamespace " +
         "where s.nspname = 'public' and p.proname = 'reserve_stock';",
       true,
     );
     expect(result.exitCode).toBe(0);
-    expect(result.rows).toEqual([{ overloads: 1, one_arg: true, bytea_arg: true, unnamed: true }]);
+    expect(result.rows).toEqual([{ overloads: 1, typed: true }]);
   });
 });
