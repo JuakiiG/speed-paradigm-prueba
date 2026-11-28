@@ -92,7 +92,7 @@ Termina diciendo **`LIMPIO`** o **`NO LIMPIO`**. Ninguna tarea se aprueba con `N
 ejecuta no cuenta como verde.
 
 **T-00 (preparación) va antes que todo** y es la única tarea sin prueba roja previa: crea `npm run verify`, la
-configuración de Vitest (proyecto `unit` y proyecto `db`, este sin paralelismo entre ficheros), `supabase/config.toml`
+configuración de Vitest (proyecto `unit` y proyecto `db`, este sin paralelismo entre ficheros), `supabase/config.jsonc`
 (confirmación de correo desactivada **solo en local**) y el `globalSetup` de las pruebas de base de datos. Hasta que
 T-00 esté APROBADA, ninguna otra tarea arranca.
 
