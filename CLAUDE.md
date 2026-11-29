@@ -118,6 +118,9 @@ T-00 esté APROBADA, ninguna otra tarea arranca.
   (una restricción, un `search_path`, un `with check`) se comprueban leyendo el catálogo con `npx supabase db query`
   contra **Supabase local**. Solo en `tests/db/`, solo para comprobar el esquema (nunca para preparar datos de otras
   pruebas), sin credenciales en el código y sin imprimirlas. El comportamiento se sigue probando como usuario real.
+- **Única excepción: el paso del tiempo** (decisión del orquestador antes de T-04). Un usuario no puede hacer que una
+  reserva venza, así que la prueba de caducidad atrasa `created_at` y `expires_at` de las reservas **que ella misma
+  ha creado**, por la misma vía y solo en Supabase local. Nada más se prepara así.
 
 ## Definición de «hecho» (una tarea)
 
