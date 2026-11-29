@@ -13,7 +13,7 @@
 | T-03b | Simplificar la reserva a parámetros tipados normales, conservando su seguridad | R1, R2 | **aprobada** (ronda 1), con 2 menores → T-05. Decisión del orquestador: se retiran a propósito las pruebas de tipos erróneos (los convierte PostgREST antes de la función; SEG-05 acotado) | [ronda 1 · APROBADO](revisiones/T-03b-ronda-1.md) |
 | T-04 | Confirmar (pedido), cancelar y caducar reservas | R1 | **no aprobada** tras 4 rondas (commit `4092880`): H1–H4 y la mitad de H5 cerrados; queda abierta la fiabilidad de la prueba de liberaciones simultáneas (H5 parte 1 y H6). **Decisión de la persona (29/11)**: no se abre una ronda 5; la prueba vuelve a la versión de la ronda 3 (la más sensible de las medidas) y el límite va al README | [r1](revisiones/T-04-ronda-1.md) · [r2](revisiones/T-04-ronda-2.md) · [r3](revisiones/T-04-ronda-3.md) · [r4](revisiones/T-04-ronda-4.md) · todas RECHAZADO |
 | T-05 | **Acceso y tienda**: login, alta de tienda, salir, rutas protegidas, cliente tipado con `Database` (H2 de T-03b) y traducción de errores de la base (SKU duplicado, R2-4 de T-02; 42501 sin sesión → «inicia sesión»). La T-05 original se parte en T-05, T-06 y T-07 (ver «Reparto de la capa de la app») | R3, R4 | **aprobada** (ronda 3), con un menor → T-06 (H5: retirar `src/app/login/loading.tsx`, que cambia la redirección real de `/login` con sesión por una dentro de la respuesta) | [ronda 1 · RECHAZADO](revisiones/T-05-ronda-1.md) · [ronda 2 · RECHAZADO](revisiones/T-05-ronda-2.md) · [ronda 3 · APROBADO](revisiones/T-05-ronda-3.md) |
-| T-06 | **Productos y stock bajo**: listado con disponible, alta, ajuste y aviso de stock bajo | R3 | pendiente | — |
+| T-06 | **Productos y stock bajo**: listado con disponible, alta, ajuste y aviso de stock bajo; navegación común del panel y el menor H5 de T-05 | R3 | **aprobada** (ronda 3), con 4 observaciones menores → repaso final (teclado, foco y «Cargando…» sin probar en navegador; `POST` sin sesión redirigido con 307) | [ronda 1 · RECHAZADO](revisiones/T-06-ronda-1.md) · [ronda 2 · RECHAZADO](revisiones/T-06-ronda-2.md) · [ronda 3 · APROBADO](revisiones/T-06-ronda-3.md) |
 | T-07 | **Reservas y pedidos**: reservar (cantidad entera y en rango validada antes del `rpc`; casos `null`, H1 de T-03b), confirmar, cancelar, liberar caducadas al consultar y lista de pedidos | R1, R2 | pendiente | — |
 | README | Límites conocidos de la plataforma (de T-03b): PostgREST responde con su propio texto cuando un valor no convierte al tipo del parámetro (`1.5`, `true`, uuid mal formado, enteros fuera de rango, NUL), PGRST202 si faltan o sobran claves, y coacciona `"5"` a 5. La app nunca lo provoca: valida antes en la Server Action. **De T-04**: el interbloqueo entre liberaciones simultáneas de reservas caducadas se evita por diseño (bloqueo de las reservas en orden de id); la prueba de estrés que lo vigila **no lo detecta de forma fiable** cuando se quita ese orden: entre 0 de 10 y 7 de 10 ejecuciones según la tanda (medidas de Develop y de Testing el 29/11, sin explicación para la diferencia). Con el orden puesto no ha fallado en ninguna medición | R5 | pendiente | — |
 
@@ -376,6 +376,52 @@ vea nada. Es la base de R4.
 
 **Fuera de alcance**: borrar productos, importar, imágenes, paginación, búsqueda.
 
+**Aclaraciones del orquestador tras la ronda 1** (RECHAZADO: H1 y H2, mayores):
+
+- **H1, dónde ocurre**: el orquestador hizo el mismo recorrido en Chrome (con JavaScript) a las 17:22–17:25: alta
+  con datos inválidos, SKU repetido, alta válida, ajuste, login y salir respondieron 200, y el registro del servidor
+  (39 líneas) no tiene ninguna línea `⨯`, `InvariantError` ni `500`. El 500 de Testing sale al enviar el formulario
+  **sin JavaScript** (el envío nativo del navegador, con los campos ocultos `$ACTION_*`). No es un caso inventado: es
+  lo que pasa si alguien pulsa «Entrar» o «Guardar» antes de que la página termine de hidratarse. Hay que arreglarlo
+  y medir **los dos caminos**: el envío nativo por HTTP, como lo hizo Testing, y el del navegador.
+- **Criterio 12, añadido por una medición del orquestador en Chrome**: tras «Salir», el documento de `/login` conserva
+  **oculto** el contenido de la página anterior, con datos de la tienda (se encontraron el encabezado «Ferretería
+  Prueba C» y el enlace «Martillo de carpintero», marcados como ocultos). Desaparece al entrar otro usuario, pero
+  entre tanto cualquiera con ese navegador puede leerlo. Tras cerrar la sesión no debe quedar en el documento ningún
+  dato de la sesión cerrada. Mecanismo estándar según la guía instalada; nada más.
+- **Precio**: se acepta coma o punto como decimal y no se acepta separador de miles; el mensaje de error ya lo dice
+  con un ejemplo. Se queda así.
+- **Ficha de producto**: el criterio 3 pide ajustar precio, stock físico y umbral. La ficha deja además cambiar el
+  nombre y el SKU. Se acepta (misma validación y mismo mensaje de SKU repetido); no se amplía más.
+
+**Tras la ronda 2** (RECHAZADO: H3, mayor; H1 y H2 cerrados; criterio 12 y guarda de origen de `/salir` medidos):
+
+- **H3 es el primer dato de producción del proyecto**: Testing levantó `next build` + `next start` y vio que las
+  redirecciones de acceso salen como 200 con la redirección dentro de la respuesta, no como 307. En desarrollo eran
+  307, y por eso nadie lo había visto. Desde ahora, **lo que dependa del modo se mide con `next start`**.
+- **Se levanta una restricción del orquestador** (criterio 1 de T-05 y `develop.md`): el proxy ya no «solo refresca».
+  Puede redirigir pronto (sin sesión → `/login`; con sesión en `/login` → `/`), que es la forma estándar de que la
+  redirección ocurra antes de empezar a enviar la página. **No se relaja nada de seguridad**: la autorización sigue
+  en la capa de datos, en cada página y en RLS (SEG-02 no cambia); el proxy es la primera barrera, no la única. Si
+  Develop encuentra en la guía instalada otra forma igual de simple de conseguir el 307 real, vale.
+- La guarda de origen de `/salir` usa la misma regla que Next en sus Server Actions (`Origin` contra
+  `X-Forwarded-Host` o `Host`). **No probado en Vercel**: se comprueba en la tarea de despliegue.
+
+**Tras la ronda 3** (APROBADO, sin hallazgos bloqueantes ni mayores):
+
+- **H3 cerrado**: el proxy decide la redirección antes de empezar a renderizar (`proxyAction`, función pura). Con
+  `next build` + `next start`, las rutas del panel sin sesión responden 307 a `/login` y `/login` con sesión, 307 a
+  `/`. Medido por Develop, por Testing (puerto 4100, 17 de 17 comprobaciones) y por el orquestador (puerto 3200, por
+  HTTP y con el recorrido completo en Chrome: entrar, alta, ajuste y salir; registro del servidor sin errores).
+- `npm run verify` → `LIMPIO`, 345 pruebas en 37 ficheros, medido por el orquestador después del informe (29/11).
+- **Observaciones menores de Testing, al repaso final** (no se abre tarea): O1, «Cargando…» al navegar, teclado, foco
+  y modo oscuro siguen sin probar en navegador; O2, un `POST` sin sesión recibe 307 a `/login` (conserva el método);
+  O3, un `POST /login` con sesión recibe 307 a `/`; O4, la 404 de un ajuste ajeno repite el texto que envió el propio
+  usuario (ningún dato de la otra tienda).
+- **No probado**: el refresco real del token por el proxy (token de acceso caducado con el de refresco válido) y la
+  guarda de origen detrás de Vercel. Con sesión, `/reservas` y `/pedidos` responden 404 hasta T-07: los enlaces ya
+  están en la cabecera.
+
 ---
 
 ## T-07 · Reservas y pedidos
@@ -403,6 +449,17 @@ pantalla, con las garantías de R1 y R2 que ya da la base.
    mismo resultado que inexistente; dueño → aceptado.
 8. Interfaz según UX-01 y UX-02, con prueba de Testing Library del formulario de reserva.
 9. `npm run verify` → `LIMPIO`.
+
+**Antes de empezar (lo aprendido en T-05 y T-06; se mide igual aquí)**:
+
+- Lo que dependa del modo se mide con **`next build` + `next start`**, además de con `next dev`: códigos HTTP de
+  `/reservas` y `/pedidos` sin sesión (307 a `/login`, lo da el proxy) y con sesión (200).
+- Los formularios funcionan también con el **envío nativo** (sin JavaScript): reservar, confirmar y cancelar se
+  miden por HTTP con los campos `$ACTION_*`, y no devuelven 500 (H1 de T-06).
+- Una página que lee la hora (la caducidad) lo hace después de `connection()` o equivalente de la guía instalada:
+  el registro del servidor no puede tener errores de prerenderizado (visto en T-05, ronda 2).
+- Se reutiliza lo que ya hay: los dos clientes de Supabase, la traducción de errores por código y contexto, el
+  estado de formulario, la navegación común. No se crea una segunda forma de hacer lo mismo.
 
 **Prueba roja**: obligatoria.
 

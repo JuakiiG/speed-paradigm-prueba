@@ -1,55 +1,52 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FormOutcome } from "../../src/lib/domain/form-state";
 
-// H3 (TST-01): the sign-out wrapper goes to /login once the data layer has ended the session, and only then.
+// H3 (TST-01) and T-06 criterion 12: sign-out is a plain POST to a route handler, so the browser makes a full
+// document navigation to /login (a Server Action redirect is a client navigation that keeps the old page hidden).
 const doubles = vi.hoisted(() => ({
   signOutSession: vi.fn<(client: unknown) => Promise<FormOutcome<null>>>(),
-}));
-
-vi.mock("next/navigation", () => ({
-  redirect: (url: string): never => {
-    throw new Error(`redirect:${url}`);
-  },
-}));
-
-vi.mock("next/cache", () => ({
-  revalidatePath: () => undefined,
 }));
 
 vi.mock("../../src/lib/data/auth", () => ({
   signOutSession: doubles.signOutSession,
 }));
 
-vi.mock("../../src/lib/data/session", () => ({
-  createShopFromForm: async () => ({ ok: false, fieldErrors: {} }),
-  getSession: async () => null,
-}));
-
 vi.mock("../../src/lib/supabase/server", () => ({
   createActionSupabaseClient: async () => undefined,
-  createReadOnlySupabaseClient: async () => undefined,
 }));
 
-import { signOut } from "../../src/app/(panel)/actions";
+import { POST } from "../../src/app/salir/route";
+
+// A form sent from this site: the browser sends Origin equal to the Host.
+function sameSiteRequest(): Request {
+  return new Request("http://localhost:3300/salir", {
+    method: "POST",
+    headers: { origin: "http://localhost:3300", host: "localhost:3300" },
+  });
+}
 
 beforeEach(() => {
   doubles.signOutSession.mockReset();
 });
 
-describe("sign-out wrapper (criterion 5)", () => {
-  it("redirects to /login after the session has ended", async () => {
+describe("sign-out route (T-06 · criterio 12)", () => {
+  it("answers 303 to /login after the session has ended, so the browser loads /login as a new document", async () => {
     doubles.signOutSession.mockResolvedValueOnce({ ok: true, value: null });
 
-    await expect(signOut()).rejects.toThrow("redirect:/login");
+    const response = await POST(sameSiteRequest());
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/login");
     expect(doubles.signOutSession).toHaveBeenCalledTimes(1);
   });
 
-  it("does not redirect when the session could not be ended: it throws instead", async () => {
+  it("does not redirect when the session could not be ended: it answers 500 with the generic message", async () => {
     doubles.signOutSession.mockResolvedValueOnce({ ok: false, fieldErrors: {}, message: "error" });
 
-    const outcome = signOut();
+    const response = await POST(sameSiteRequest());
 
-    await expect(outcome).rejects.toThrow("No se pudo cerrar la sesión");
-    await expect(outcome).rejects.not.toThrow("redirect:");
+    expect(response.status).toBe(500);
+    expect(response.headers.get("location")).toBeNull();
+    expect(await response.text()).toBe("No se pudo cerrar la sesión");
   });
 });

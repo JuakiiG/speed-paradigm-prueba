@@ -63,7 +63,8 @@ Credenciales en las pruebas: las pone el `globalSetup` de Vitest desde `npx supa
 - **Dominio puro** (`src/lib/domain/`): funciones pequeñas, sin E/S, deterministas. Aquí viven las reglas.
 - **Mutaciones con Server Actions.** Cada una, en este orden: autenticar → validar la entrada con un esquema →
   llamar a la capa de datos → devolver un resultado tipado → revalidar lo que cambió.
-- **`src/proxy.ts`** solo refresca la sesión de Supabase. **La autorización no se hace en el proxy**: se hace en la
+- **`src/proxy.ts`** refresca la sesión de Supabase y puede redirigir pronto (sin sesión → `/login`; con sesión en
+  `/login` → `/`) para que la redirección sea real también en producción. **La autorización no se hace en el proxy**: se hace en la
   capa de datos y en la base de datos (RLS).
 
 ### Base de datos (Supabase/Postgres)

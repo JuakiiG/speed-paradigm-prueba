@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { signOutSession } from "../../lib/data/auth";
 import { createShopFromForm, getSession } from "../../lib/data/session";
 import { SIGN_IN_REQUIRED_MESSAGE } from "../../lib/domain/data-errors";
 import type { FormState } from "../../lib/domain/form-state";
@@ -27,13 +26,4 @@ export async function createShopAction(_previous: FormState, formData: FormData)
 
   revalidatePath("/");
   redirect("/");
-}
-
-// Server Action: closes the session and goes back to the login page.
-export async function signOut(): Promise<void> {
-  const outcome = await signOutSession(await createActionSupabaseClient());
-  if (!outcome.ok) {
-    throw new Error("No se pudo cerrar la sesión");
-  }
-  redirect("/login");
 }

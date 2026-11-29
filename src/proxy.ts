@@ -1,10 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
+import { proxyAction } from "./lib/domain/access";
 import type { Database } from "./lib/supabase/database.types";
 import { readSupabaseSettings } from "./lib/supabase/env";
 
-// Only refreshes the Supabase session cookies. It does not decide who may see a page: the panel layout
-// and the data layer check the user on the server (T-05 criterion 3).
+// Refreshes the Supabase session cookies and sends a visitor to the right page before it renders: without session
+// to /login, and a signed-in visitor from /login to the panel. The redirect is a real 307, also in production (a
+// redirect inside a page that is already streaming answers 200). The proxy is the first barrier, not the only one:
+// the panel layout, the pages and the data layer (RLS) check the user again on the server.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const { url, publishableKey } = readSupabaseSettings();
@@ -24,8 +27,20 @@ export async function proxy(request: NextRequest) {
     },
   });
   // getUser() checks the token with the Auth server and lets the client refresh it through setAll.
-  await supabase.auth.getUser();
-  return response;
+  // An error (missing, invalid or expired session) counts as no session.
+  const { data, error } = await supabase.auth.getUser();
+  const hasSession = error === null && data.user !== null;
+
+  const action = proxyAction(request.nextUrl.pathname, hasSession);
+  if (action === "continue") {
+    return response;
+  }
+  const redirect = NextResponse.redirect(new URL(action === "login" ? "/login" : "/", request.url));
+  // The redirect must carry the refreshed session cookies, or the browser keeps the old ones.
+  for (const cookie of response.cookies.getAll()) {
+    redirect.cookies.set(cookie);
+  }
+  return redirect;
 }
 
 export const config = {

@@ -156,7 +156,7 @@ src/app/                 rutas (App Router); Server Components por defecto
 src/lib/supabase/        clientes de servidor y de navegador (@supabase/ssr)
 src/lib/domain/          lógica pura (validación, reglas de stock); sin E/S, 100% probada
 src/lib/data/            capa de acceso a datos (DAL): única que habla con Supabase
-src/proxy.ts             solo refresca la sesión (Next 16: «proxy», antes «middleware»)
+src/proxy.ts             refresca la sesión y redirige pronto (sin sesión → /login); no autoriza (Next 16: «proxy»)
 supabase/migrations/     esquema, RLS y funciones SQL
 tests/                   unit/ (dominio) · db/ (RLS, concurrencia, idempotencia contra Supabase local)
 docs/tareas.md           tareas T-nn y su estado

@@ -4,13 +4,17 @@ export type DataErrorContext = "create-shop" | "product" | "other";
 
 export const GENERIC_ERROR_MESSAGE = "Ha ocurrido un error inesperado. Inténtalo de nuevo";
 export const SIGN_IN_REQUIRED_MESSAGE = "Inicia sesión para continuar";
+export const PRODUCT_NOT_FOUND_MESSAGE = "Producto no encontrado";
+// Postgres 23514 on a product means the check "physical stock >= reserved" failed: the only check an update can
+// trip once the form has validated the other values.
+export const PRODUCT_RESERVED_STOCK_MESSAGE = "No puedes bajar el stock físico por debajo de las unidades reservadas";
 
 // Messages are written here, never copied from the database: Postgres wording must not reach the screen.
 const MESSAGES_BY_CODE = new Map<string, string>([
   ["RS001", "La cantidad debe ser un número entero entre 1 y 10.000"],
   ["RS002", "La clave de la reserva no es válida"],
   ["RS003", "No hay stock suficiente para esa cantidad"],
-  ["RS004", "Producto no encontrado"],
+  ["RS004", PRODUCT_NOT_FOUND_MESSAGE],
   ["RS005", "Esa reserva ya se hizo con otros datos"],
   ["RS006", "El producto tiene reservas y no se puede borrar"],
   ["RS008", "Reserva no encontrada"],
@@ -31,6 +35,9 @@ export function translateDataError(code: string | null | undefined, context: Dat
       return "Ya perteneces a una tienda";
     }
     return context === "product" ? "Ya existe un producto con ese SKU" : GENERIC_ERROR_MESSAGE;
+  }
+  if (code === "23514" && context === "product") {
+    return PRODUCT_RESERVED_STOCK_MESSAGE;
   }
   return MESSAGES_BY_CODE.get(code) ?? GENERIC_ERROR_MESSAGE;
 }
