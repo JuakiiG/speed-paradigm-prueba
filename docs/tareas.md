@@ -12,7 +12,7 @@
 | T-03 | Reserva atómica e idempotente (función SQL) | R1, R2 | **no aprobada** tras 4 rondas (commit `0dc7cce`): el rechazo final era un límite de PostgREST fuera de alcance; SEG-05 se acota y se reorienta en T-03b | [r1](revisiones/T-03-ronda-1.md) · [r2](revisiones/T-03-ronda-2.md) · [r3](revisiones/T-03-ronda-3.md) · [r4](revisiones/T-03-ronda-4.md) · todas RECHAZADO |
 | T-03b | Simplificar la reserva a parámetros tipados normales, conservando su seguridad | R1, R2 | **aprobada** (ronda 1), con 2 menores → T-05. Decisión del orquestador: se retiran a propósito las pruebas de tipos erróneos (los convierte PostgREST antes de la función; SEG-05 acotado) | [ronda 1 · APROBADO](revisiones/T-03b-ronda-1.md) |
 | T-04 | Confirmar (pedido), cancelar y caducar reservas | R1 | **no aprobada** tras 4 rondas (commit `4092880`): H1–H4 y la mitad de H5 cerrados; queda abierta la fiabilidad de la prueba de liberaciones simultáneas (H5 parte 1 y H6). **Decisión de la persona (29/11)**: no se abre una ronda 5; la prueba vuelve a la versión de la ronda 3 (la más sensible de las medidas) y el límite va al README | [r1](revisiones/T-04-ronda-1.md) · [r2](revisiones/T-04-ronda-2.md) · [r3](revisiones/T-04-ronda-3.md) · [r4](revisiones/T-04-ronda-4.md) · todas RECHAZADO |
-| T-05 | **Acceso y tienda**: login, alta de tienda, salir, rutas protegidas, cliente tipado con `Database` (H2 de T-03b) y traducción de errores de la base (SKU duplicado, R2-4 de T-02; 42501 sin sesión → «inicia sesión»). La T-05 original se parte en T-05, T-06 y T-07 (ver «Reparto de la capa de la app») | R3, R4 | en curso (definida el 29/11) | — |
+| T-05 | **Acceso y tienda**: login, alta de tienda, salir, rutas protegidas, cliente tipado con `Database` (H2 de T-03b) y traducción de errores de la base (SKU duplicado, R2-4 de T-02; 42501 sin sesión → «inicia sesión»). La T-05 original se parte en T-05, T-06 y T-07 (ver «Reparto de la capa de la app») | R3, R4 | **aprobada** (ronda 3), con un menor → T-06 (H5: retirar `src/app/login/loading.tsx`, que cambia la redirección real de `/login` con sesión por una dentro de la respuesta) | [ronda 1 · RECHAZADO](revisiones/T-05-ronda-1.md) · [ronda 2 · RECHAZADO](revisiones/T-05-ronda-2.md) · [ronda 3 · APROBADO](revisiones/T-05-ronda-3.md) |
 | T-06 | **Productos y stock bajo**: listado con disponible, alta, ajuste y aviso de stock bajo | R3 | pendiente | — |
 | T-07 | **Reservas y pedidos**: reservar (cantidad entera y en rango validada antes del `rpc`; casos `null`, H1 de T-03b), confirmar, cancelar, liberar caducadas al consultar y lista de pedidos | R1, R2 | pendiente | — |
 | README | Límites conocidos de la plataforma (de T-03b): PostgREST responde con su propio texto cuando un valor no convierte al tipo del parámetro (`1.5`, `true`, uuid mal formado, enteros fuera de rango, NUL), PGRST202 si faltan o sobran claves, y coacciona `"5"` a 5. La app nunca lo provoca: valida antes en la Server Action. **De T-04**: el interbloqueo entre liberaciones simultáneas de reservas caducadas se evita por diseño (bloqueo de las reservas en orden de id); la prueba de estrés que lo vigila **no lo detecta de forma fiable** cuando se quita ese orden: entre 0 de 10 y 7 de 10 ejecuciones según la tanda (medidas de Develop y de Testing el 29/11, sin explicación para la diferencia). Con el orden puesto no ha fallado en ninguna medición | R5 | pendiente | — |
@@ -290,6 +290,56 @@ vea nada. Es la base de R4.
 
 **Fuera de alcance**: registro, recuperación de contraseña, productos, reservas, despliegue.
 
+**Aclaraciones del orquestador tras la ronda 1** (RECHAZADO: H1 bloqueante, H2–H4 mayores, H5–H6 menores):
+
+- **H2 (`catch` en `setAll`)**: no se distingue el error por su texto. Lo simple es que no haga falta el `catch`: un
+  cliente de **solo lectura** para Server Components (no escribe cookies por diseño; el proxy ya refresca la sesión) y
+  otro para Server Actions, donde escribir cookies sí se puede y un fallo se propaga. Si Develop encuentra otra forma
+  igual de simple, vale; lo que no vale es un `catch` que se trague cualquier cosa.
+- **H3 y H4 (acciones y redirecciones sin prueba)**: se sigue la decisión común del reparto. La lógica de cada acción
+  (validar y delegar) vive en funciones que reciben el cliente y los datos del formulario y devuelven un resultado
+  tipado, probadas en `tests/db/` con un usuario real; la decisión de acceso (sin sesión → login, sin tienda → alta,
+  con tienda → panel, con sesión en `/login` → panel) es una función pura probada en `tests/unit/`. La Server Action y
+  el layout quedan como envoltorios de dos o tres líneas. No se simulan cookies ni el entorno de Next.
+- **H6 y el criterio 6**: se **confirma** la traducción por contexto y se corrige la letra del criterio: `23505` es
+  «Ya perteneces a una tienda» en el alta de tienda, «Ya existe un producto con ese SKU» **solo** en el contexto de
+  producto, y el mensaje genérico en cualquier otro. No se adivina por el texto del error.
+- **H5**: un `loading.tsx` sobrio basta.
+- **Observación de Testing sobre `sb_secret_` en el historial**: medido por el orquestador con recuentos, sin mostrar
+  valores: en todo el historial, 0 cadenas con forma de clave (`sb_secret_…`, `sb_publishable_…`), 0 JWT y 0 URL con
+  credenciales reales (las 2 coincidencias del patrón son el propio patrón, en `testing.md` y en un informe). Las 11
+  menciones de `sb_secret_` son el nombre del prefijo.
+
+**Tras la ronda 2** (RECHAZADO: H3 reabierto, mayor; H5 reabierto en parte, menor; H1, H2, H4 y H6 cerrados):
+
+- **H3, corrijo mi propia aclaración.** Dije «no se simula el entorno de Next» para no montar un servidor ni fabricar
+  cookies en las pruebas, y eso sigue en pie. Pero sustituir `redirect` y las funciones de datos por dobles de prueba
+  (`vi.mock`) para comprobar que cada envoltorio **obedece** la decisión es una prueba unitaria corriente, y es lo que
+  falta: sin sesión → `redirect("/login")` en el layout y en la página del panel; con sesión en `/login` →
+  `redirect("/")`; tras salir → `redirect("/login")`. Si un envoltorio no se deja probar así, se dice por qué y decide
+  la persona; no se da por bueno a mano sin su decisión escrita.
+- **H3, tienda ilegible**: `resolvePanelAccess` recibe el cliente como argumento, así que la rama de error se prueba
+  con un cliente doble cuya lectura de la tienda falla. No hace falta provocar el error en la base.
+- **H5, decisión del orquestador**: las páginas siguen bloqueando en el servidor (`instant = false`): no enseñar nada
+  antes de decidir el acceso pesa más que un esqueleto de carga. El estado de espera visible es el del botón de cada
+  formulario (ya probado). Si la guía instalada de Next confirma que un `loading.tsx` no se pinta nunca en estas
+  rutas, es código muerto: se retira con su prueba y se dice en la entrega. El indicador de espera al navegar entre
+  secciones se hace en T-06, cuando haya secciones a las que navegar, con la API que documente la guía instalada.
+- **Límite de 72 bytes en la contraseña**: se acepta; es el máximo que admite el propio Auth.
+
+**Tras la ronda 3** (APROBADO, con H5 menor abierto):
+
+- Durante la ronda, el orquestador encontró **en el navegador** un defecto que ni Develop ni Testing habían visto: en
+  cada carga de `/` y de `/login`, Next registraba `Date.now()` «while prerendering» (overlay «Blocking Route»). Lo
+  introdujo la ronda 2. Develop lo corrigió en la misma ronda (`await connection()` antes de leer la sesión) y el
+  registro del servidor quedó sin errores en el recorrido completo (medido por el orquestador y por Testing).
+- **H5 (menor, a T-06)**: con `src/app/login/loading.tsx` presente, `/login` con sesión responde 200 con la
+  redirección dentro de la respuesta en lugar de un 307, y sin sesión enseña «Cargando…» antes del formulario. Se
+  retira en T-06 junto con su prueba, y se corrige el comentario de `src/app/login/page.tsx`.
+- **No probado, queda para el repaso final**: modo producción (`next build` + `next start`), recorrido con teclado y
+  foco visible, y si tras «Salir» queda en el DOM oculto algo de la página anterior (el orquestador lo vio una vez;
+  Testing no lo reprodujo).
+
 ---
 
 ## T-06 · Productos y stock bajo
@@ -313,7 +363,14 @@ vea nada. Es la base de R4.
 6. **Dominio puro** en `src/lib/domain/` (validación del formulario, cálculo de disponible y de stock bajo,
    formato del precio), probado en `tests/unit/` con límites: 0, negativos, decimales, `NaN`, cadenas, enormes.
 7. Interfaz según UX-01 y UX-02, con prueba de Testing Library del formulario de alta.
-8. `npm run verify` → `LIMPIO`.
+8. **Pendiente de T-05 (H5)**: se retira `src/app/login/loading.tsx` con su caso de prueba y se corrige el comentario
+   de `src/app/login/page.tsx`. `/login` con sesión responde con una redirección real (307) a `/`, y sin sesión no
+   enseña ningún estado de carga antes del formulario. → *Medido por HTTP contra la app levantada.*
+9. **Espera al navegar**: los enlaces entre secciones del panel muestran que la navegación está en curso, con la API
+   que documente la guía instalada de Next 16. Las páginas nuevas siguen sin enseñar nada antes de decidir el acceso.
+10. **Navegación común**: Productos, Reservas y Pedidos están en la cabecera del panel, con la sección actual marcada
+    (`aria-current`), y la app se identifica en la pantalla de entrada (nombre y una línea de qué es).
+11. `npm run verify` → `LIMPIO`.
 
 **Prueba roja**: obligatoria.
 

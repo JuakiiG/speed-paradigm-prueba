@@ -1,7 +1,8 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 // Two projects, one command (`npm test`):
-// - unit: pure logic, no network, no database.
+// - unit: pure logic and form components (.tsx ones run in jsdom, see their docblock). No database.
 // - db: talks to the LOCAL Supabase stack. Files run one by one so tests that
 //   share the database never interleave.
 export default defineConfig({
@@ -10,11 +11,18 @@ export default defineConfig({
       {
         test: {
           name: "unit",
-          include: ["tests/unit/**/*.test.ts"],
+          include: ["tests/unit/**/*.test.{ts,tsx}"],
           environment: "node",
         },
       },
       {
+        // The data layer starts with `import "server-only"`, which throws outside a Server Component.
+        // Tests import it directly, so the guard is replaced by an empty module here.
+        resolve: {
+          alias: {
+            "server-only": fileURLToPath(new URL("./tests/db/support/server-only.ts", import.meta.url)),
+          },
+        },
         test: {
           name: "db",
           include: ["tests/db/**/*.test.ts"],
