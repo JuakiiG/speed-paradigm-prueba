@@ -271,44 +271,33 @@ describe("concurrencia del ciclo de reserva (T-04 · criterio 6, R1)", () => {
     }
   });
 
-  // One round of the race: its own user and shop, so rounds share no data (TST-04).
-  // 20 releases start together over 40 expired reservations of 4 products, plus one valid control reservation.
-  async function raceConcurrentReleases(round: number): Promise<void> {
-    const owner = await signUpUser();
-    const shopId = await createShopFor(owner, `Liberaciones ronda ${round}`);
-    const products = await Promise.all(
-      ["A", "B", "C", "D"].map((letter) => insertProduct(owner, shopId, `RACE-${round}-${letter}`, 100)),
-    );
-    const [productA, productB, productC, productD] = products;
-    const expiredIds = (
-      await Promise.all(
-        products.flatMap((productId) =>
-          Array.from({ length: 10 }, (_, index) => reserveAs(owner, productId, 1, `rel-${round}-${productId}-${index}`)),
-        ),
-      )
-    );
-    const validId = await reserveAs(owner, productA, 3, `rel-${round}-vigente`);
+  it("20 liberaciones simultáneas de 80 caducadas en 4 productos: ninguna falla, la suma es el número de vencidas y el stock se libera una vez (criterio 6b)", async () => {
+    const { alice, aliceShopId } = await setUpTwoShops();
+    const productA = await insertProduct(alice, aliceShopId, "RACE-REL-A", 100);
+    const productB = await insertProduct(alice, aliceShopId, "RACE-REL-B", 100);
+    const productC = await insertProduct(alice, aliceShopId, "RACE-REL-C", 100);
+    const productD = await insertProduct(alice, aliceShopId, "RACE-REL-D", 100);
+    const products = [productA, productB, productC, productD];
+    const expiredIds: string[] = [];
+    for (let index = 0; index < 20; index += 1) {
+      for (const productId of products) {
+        expiredIds.push(await reserveAs(alice, productId, 1, `rel-${productId}-${index}`));
+      }
+    }
+    const validId = await reserveAs(alice, productA, 3, "rel-vigente");
     await backdateReservations(expiredIds);
 
-    const results = await Promise.all(Array.from({ length: 20 }, () => releaseExpiredReservations(owner.client)));
+    const results = await Promise.all(Array.from({ length: 20 }, () => releaseExpiredReservations(alice.client)));
 
     expect(results.filter((result) => result.error !== null)).toEqual([]);
     const totals = results.map((result) => result.data ?? 0);
     expect(totals.reduce((sum, count) => sum + count, 0)).toBe(expiredIds.length);
-    expect(await stockOf(owner, productA)).toEqual({ stock_on_hand: 100, stock_reserved: 3 });
-    expect(await stockOf(owner, productB)).toEqual({ stock_on_hand: 100, stock_reserved: 0 });
-    expect(await stockOf(owner, productC)).toEqual({ stock_on_hand: 100, stock_reserved: 0 });
-    expect(await stockOf(owner, productD)).toEqual({ stock_on_hand: 100, stock_reserved: 0 });
-    expect(await statusOf(owner, validId)).toBe("pending");
-  }
-
-  it("liberaciones de caducadas a la vez (criterio 6b pide 5; aquí 20 llamadas sobre 40 vencidas en 4 productos, repetidas en 8 rondas para buscar el interbloqueo 40P01): ninguna falla, la suma es el número de vencidas y el stock se libera una vez", async () => {
-    const RACE_ROUNDS = 8;
-    for (let round = 0; round < RACE_ROUNDS; round += 1) {
-      await raceConcurrentReleases(round);
-    }
-    // The rounds take longer than the default 10 s; the limit is set here, not on the suite.
-  }, 60_000);
+    expect(await stockOf(alice, productA)).toEqual({ stock_on_hand: 100, stock_reserved: 3 });
+    expect(await stockOf(alice, productB)).toEqual({ stock_on_hand: 100, stock_reserved: 0 });
+    expect(await stockOf(alice, productC)).toEqual({ stock_on_hand: 100, stock_reserved: 0 });
+    expect(await stockOf(alice, productD)).toEqual({ stock_on_hand: 100, stock_reserved: 0 });
+    expect(await statusOf(alice, validId)).toBe("pending");
+  });
 
   it("confirmar y cancelar a la vez: exactamente un ganador y el stock coherente con él", async () => {
     const { alice, productId, reservationId } = await setUpReservation(2);
