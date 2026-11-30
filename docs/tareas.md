@@ -760,3 +760,27 @@ del stock es lo que hay).
 - **No probado**: el fallo de resultado desconocido en un navegador o por HTTP (no se puede provocar sin tocar la
   base: lo cubren la prueba del envoltorio y la de `tests/db/` con la respuesta sustituida); sin JavaScript en un
   navegador real; Vercel.
+
+---
+
+## Sello: 20 ejecuciones seguidas del oráculo (30/11)
+
+Lo pidió la persona al cerrar T-07 sin aprobar por H4 (el tiempo agotado intermitente): antes de entregar, 20
+`npm run verify` seguidos con el equipo en calma, sobre el código final.
+
+- **Sobre qué**: commit `72d1faf` (T-09), árbol limpio. Con la sonda de diagnóstico cargada desde fuera del
+  repositorio (`NODE_OPTIONS=--import`), que registra cada petición y cada parón de proceso de más de 1,5 s.
+- **Resultado**: **20 de 20 `LIMPIO`**, de 15:51:53 a 16:30:27; en las 20, `Test Files 44 passed (44)` y
+  `Tests 420 passed (420)`. Ningún tiempo agotado en los 20 registros. La tanda más larga, 2 min 34 s; la más corta,
+  1 min 35 s.
+- **Condiciones**: la otra sesión que había instalado paquetes en el mismo disco estuvo parada (cerró a las 16:04);
+  otras tres sesiones de otros proyectos seguían abiertas en reposo, no cerradas.
+- **Lo que enseña la sonda en una tanda sana**: entre 18 y 24 parones por tanda, de 1,5 a 4,7 s, al arrancar cada
+  grupo de procesos (uno por proceso). Un solo parón más largo, de 6,8 s en un único proceso a los 17 s de empezar
+  la tanda 05 (por su posición, la fase de tipos; deducido, no probado), sin efecto. En el fallo de T-07 fueron
+  cinco procesos parados más de 6 s a mitad de las pruebas.
+- **Observación sin tarea**: al final de cada tanda, un proceso de `next build` intenta llamar a servicios externos
+  (telemetría de Next y avisos de seguridad del registro de npm). Las llamadas fallan o tardan (dos agotaron 10 s) y
+  no cambian el resultado. No es una prueba ni toca la base.
+- **Conclusión**: H4 no se ha reproducido en 20 tandas en calma, ni en las 9 de T-09 (Develop y Testing), dos de
+  ellas con una instalación en marcha en el mismo disco. **La causa sigue sin demostrar.**
