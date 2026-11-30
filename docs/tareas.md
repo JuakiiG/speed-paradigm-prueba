@@ -983,3 +983,18 @@ sobre el commit final, que cubre T-10 y T-11.
 - **Recorrido del orquestador en Chrome** (`next start` en `127.0.0.1:3200`, 21:31): pendientes «Martillo · 3 uds» y
   «Martillo · 1 ud»; confirmada la de 1 ud, `/pedidos` enseña «Martillo · 1 ud · confirmado el 30 nov 2026, 21:31».
   Registro del servidor: 0 errores. Servidor parado por PID.
+
+---
+
+## Sello sobre el código final: 20 ejecuciones seguidas del oráculo (30/11, tras T-11)
+
+Repite el sello de `72d1faf`, que T-10 y T-11 dejaron atrás al tocar el código.
+
+- **Sobre qué**: commit `3f3b50a` (T-11), árbol limpio, con la misma sonda de diagnóstico (`NODE_OPTIONS=--import`,
+  desde fuera del repositorio) y las variables públicas del Supabase local solo en el entorno del proceso.
+- **Resultado**: **20 de 20 `LIMPIO`**, de 21:32:14 a 22:06:08; en las 20, `Test Files 50 passed (50)` y
+  `Tests 451 passed (451)`, ningún tiempo agotado. Tandas de 1 min 32 s a 2 min 2 s.
+- **La sonda**: de 20 a 25 parones por tanda al arrancar los procesos, salvo la tanda 10 (32); el más largo, 5,8 s
+  en esa tanda, sin efecto. Ninguno de más de 6 s (el síntoma del fallo de T-07).
+- **Condiciones**: ninguna otra sesión de este proyecto abierta; una de otro proyecto, en reposo.
+- **Conclusión**: H4 sigue sin reproducirse (40 de 40 entre los dos sellos). La causa sigue sin demostrar.

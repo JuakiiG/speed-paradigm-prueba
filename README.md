@@ -81,6 +81,8 @@ como salieron, también las que no se aprobaron:
 | T-07 · Reservas y pedidos | [1](docs/revisiones/T-07-ronda-1.md) · [2](docs/revisiones/T-07-ronda-2.md) · [3](docs/revisiones/T-07-ronda-3.md) · [4](docs/revisiones/T-07-ronda-4.md), todas RECHAZADO | **No aprobada**: se agotaron las 4 rondas | `b067f2f` |
 | T-08 · Avisos de validación también sin JavaScript | [1](docs/revisiones/T-08-ronda-1.md) RECHAZADO → [2](docs/revisiones/T-08-ronda-2.md) APROBADO | Aprobada | `e5d875b` |
 | T-09 · La lista de pendientes se pone al día tras un rechazo | [1](docs/revisiones/T-09-ronda-1.md) APROBADO → [2](docs/revisiones/T-09-ronda-2.md) RECHAZADO → [3](docs/revisiones/T-09-ronda-3.md) APROBADO | Aprobada | `72d1faf` |
+| T-10 · Cada aviso dice de qué habla y no sobrevive a otra acción | [1](docs/revisiones/T-10-ronda-1.md) APROBADO → [2](docs/revisiones/T-10-ronda-2.md) RECHAZADO → [3](docs/revisiones/T-10-ronda-3.md) RECHAZADO → [4](docs/revisiones/T-10-ronda-4.md) APROBADO | Aprobada | `a1d476d` |
+| T-11 · «1 ud», no «1 uds» | [1](docs/revisiones/T-11-ronda-1.md) APROBADO | Aprobada | `3f3b50a` |
 
 Tres tareas no se aprobaron, y se cuenta tal cual:
 
@@ -105,6 +107,14 @@ stock dos veces. Ningún criterio lo pedía: era un hueco de la definición de l
 rechazó la ronda 2 porque la pieza nueva no tenía prueba que fallase al cambiarla (tres mutaciones sin detectar) y
 aprobó la ronda 3.
 
+Y otra, **T-10**, que el orquestador reabrió dos veces por sus propios huecos de definición. Testing aprobó la ronda
+1; el orquestador, recorriéndola con el teclado, vio que al cerrar un aviso el foco caía en `<body>` y pidió que
+fuese a otro sitio. La primera solución lo llevaba al primer botón «Confirmar», que el criterio permitía: un Enter de
+más confirmaba una reserva sin querer, así que el orquestador corrigió el criterio (el foco va al encabezado, nunca a
+un botón de acción) **antes** de pasarla a Testing. Testing rechazó las rondas 2 y 3 porque la prueba del foco no veía
+la página real; en la ronda 4, en vez de añadir otra prueba, la sección se convirtió en un solo componente dueño de su
+encabezado y de su foco, y se aprobó.
+
 ## Límites conocidos
 
 - **Respuestas de PostgREST a peticiones fabricadas a mano**: si alguien llama a la API de Supabase con un valor que
@@ -119,9 +129,10 @@ aprobó la ronda 3.
   detrás de un inicio de sesión, donde nada es común a dos usuarios, es el comportamiento que se quería.
 - **Sin JavaScript, medido por HTTP y no en un navegador**: el envío nativo se ha comprobado enviando el formulario
   como lo haría el navegador y leyendo el HTML de la respuesta, no desactivando JavaScript en un navegador real.
-- **Una prueba agotó su tiempo de forma intermitente** (T-07): ver arriba. Sobre el código de T-09 (`72d1faf`) el
-  oráculo se ejecutó **20 veces seguidas** con el equipo sin otras cargas: 20 de 20 `LIMPIO`, 420 pruebas cada vez,
-  ningún tiempo agotado. No se ha vuelto a reproducir, y la causa sigue sin demostrar.
+- **Una prueba agotó su tiempo de forma intermitente** (T-07): ver arriba. Sobre el código final (`3f3b50a`) el
+  oráculo se ejecutó **20 veces seguidas** con el equipo sin otras cargas: 20 de 20 `LIMPIO`, 451 pruebas cada vez,
+  ningún tiempo agotado (antes, lo mismo sobre `72d1faf`, con 420 pruebas). No se ha vuelto a reproducir, y la causa
+  sigue sin demostrar.
 - **La pantalla no se actualiza sola**: si otra sesión cambia una reserva, se ve al recargar o al actuar sobre ella
   (T-09). No hay tiempo real ni sondeo.
 - **La clave de idempotencia vive en el formulario**: protege el doble envío y el reintento tras un fallo de
