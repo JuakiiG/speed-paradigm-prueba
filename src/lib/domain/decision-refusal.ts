@@ -1,5 +1,7 @@
 // The notice of a refused confirmation or cancellation names its reservation (T-10). Only the codes that mean "this
 // reservation exists and is no longer pending" name it; any other code keeps its generic message.
+import { formatUnits } from "./unit-format";
+
 export type Decision = "confirm" | "cancel";
 
 export type NamedReservation = { productName: string; quantity: number };
@@ -21,5 +23,5 @@ export function namedRefusalMessage(decision: Decision, code: string | null | un
   if (!reason) {
     return null;
   }
-  return `No se pudo ${VERB_BY_DECISION[decision]} la reserva de ${reservation.productName} (${reservation.quantity} uds): ${reason}.`;
+  return `No se pudo ${VERB_BY_DECISION[decision]} la reserva de ${reservation.productName} (${formatUnits(reservation.quantity)}): ${reason}.`;
 }

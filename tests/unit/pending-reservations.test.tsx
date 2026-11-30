@@ -24,6 +24,16 @@ describe("lista de reservas pendientes (T-08 · criterio 2)", () => {
     expect(screen.getByText("No hay reservas pendientes.")).toBeTruthy();
   });
 
+  // T-11 criterion 2: the quantity of the row, in the singular for one unit and in the plural for two.
+  it.each([
+    [1, "· 1 ud · caduca el 1 dic, 10:00"],
+    [2, "· 2 uds · caduca el 1 dic, 10:00"],
+  ])("writes the quantity %i of the row as «%s»", (quantity, texto) => {
+    render(<PendingReservations rows={[{ ...ROW, quantity }]} action={vi.fn<FormAction>()} enfocarEncabezado={() => {}} />);
+
+    expect(screen.getByRole("listitem").textContent).toContain(texto);
+  });
+
   it("sends the id of its row and the decision of the button that was pressed", async () => {
     const action = vi.fn<FormAction>(async () => ({}));
     render(<PendingReservations rows={[ROW]} action={action} enfocarEncabezado={() => {}} />);

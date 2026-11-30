@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { flushSync } from "react-dom";
 import type { FormAction, FormState } from "../../../lib/domain/form-state";
+import { formatUnits } from "../../../lib/domain/unit-format";
 import { AvisoCerrable } from "./aviso-cerrable";
 import { useOrigenDelAviso } from "./avisos-de-reservas";
 
@@ -61,7 +62,7 @@ export function PendingReservations({
                 <span className="font-medium">{row.productName}</span>
                 <span className="text-zinc-600 dark:text-zinc-400">
                   {" "}
-                  · {row.quantity} uds · caduca el {row.expiresLabel}
+                  · {formatUnits(row.quantity)} · caduca el {row.expiresLabel}
                 </span>
               </p>
               <form action={formAction} onSubmit={marcarComoActivo} className="flex flex-wrap gap-2">

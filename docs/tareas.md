@@ -18,6 +18,7 @@
 | T-08 | **Avisos de validación también sin JavaScript**: en `next start`, el aviso de un error llega al HTML del envío nativo en login, productos y reservas (H3 de T-07; decisión de la persona del 30/11: arreglarlo aunque la entrega se retrase). Cambia la configuración de toda la app (`cacheComponents`) y vuelve a medir el acceso de T-05 y T-06. Incluye que el selector de producto no se vacíe tras un error | R4 | **aprobada** (ronda 2): 10 de 10 avisos en el HTML del envío nativo, rutas de datos dinámicas, dos tiendas sin filtraciones; cierra H3 de T-07. Un defecto visto después en el navegador → T-09 | [ronda 1 · RECHAZADO](revisiones/T-08-ronda-1.md) · [ronda 2 · APROBADO](revisiones/T-08-ronda-2.md) |
 | T-09 | **La lista de pendientes se pone al día tras un rechazo**: si la reserva ya no está pendiente (otra pestaña, caducada), además del aviso desaparece la fila y se actualiza el disponible, sin recargar (criterio 5 de T-07; visto por el orquestador en Chrome con dos pestañas). En la ronda 2 se añadió que un fallo de resultado desconocido al reservar conserva la clave de idempotencia (criterio 6) | R1, R2 | aprobada (ronda 3) | [r1](revisiones/T-09-ronda-1.md) · [r2](revisiones/T-09-ronda-2.md) · [r3](revisiones/T-09-ronda-3.md) |
 | T-10 | **Cada aviso dice de qué habla y no sobrevive a otra acción**: el aviso de una decisión rechazada nombra su reserva, se borra con la siguiente acción del usuario y se puede cerrar; el aviso de reservar tampoco se queda con un número caducado (observación del orquestador tras T-09; decisión de la persona del 30/11: arreglarlo antes del despliegue). Después se repite el sello | R1 | **aprobada** (ronda 4); en la ronda 2 el orquestador corrigió el destino del foco (no a un botón de acción) | [r1](revisiones/T-10-ronda-1.md) APROBADO · [r2](revisiones/T-10-ronda-2.md) RECHAZADO · [r3](revisiones/T-10-ronda-3.md) RECHAZADO · [r4](revisiones/T-10-ronda-4.md) APROBADO |
+| T-11 | **«1 ud», no «1 uds»**: una función de dominio para la cantidad en singular y plural, usada en el aviso de T-10 y en las listas de pendientes y pedidos (visto por el orquestador en Chrome; decisión de la persona del 30/11: antes del sello) | R1 | **aprobada** (ronda 1), con un menor aceptado (m1: marcado interno de React) | [r1](revisiones/T-11-ronda-1.md) APROBADO |
 | README | Límites conocidos de la plataforma (de T-03b): PostgREST responde con su propio texto cuando un valor no convierte al tipo del parámetro (`1.5`, `true`, uuid mal formado, enteros fuera de rango, NUL), PGRST202 si faltan o sobran claves, y coacciona `"5"` a 5. La app nunca lo provoca: valida antes en la Server Action. **De T-04**: el interbloqueo entre liberaciones simultáneas de reservas caducadas se evita por diseño (bloqueo de las reservas en orden de id); la prueba de estrés que lo vigila **no lo detecta de forma fiable** cuando se quita ese orden: entre 0 de 10 y 7 de 10 ejecuciones según la tanda (medidas de Develop y de Testing el 29/11, sin explicación para la diferencia). Con el orden puesto no ha fallado en ninguna medición | R5 | pendiente | — |
 
 ---
@@ -931,5 +932,54 @@ en `tests/`.
 - **Observación del orquestador, sin tarea todavía**: el texto dice «1 uds» (en el aviso de T-10 y, desde T-07, en
   las listas de pendientes y de pedidos). Se pregunta a la persona si se corrige antes del sello.
 
+- **Decisión de la persona (30/11)**: se corrige antes del sello, en T-11, para que un solo sello cubra T-10 y T-11.
+
 **Después de aprobarla**: el orquestador recorre la pantalla en Chrome con dos pestañas, quita del README el
 límite «el aviso se queda hasta la siguiente decisión» y repite el sello de 20 `verify` sobre el commit final.
+
+---
+
+## T-11 · «1 ud», no «1 uds»
+
+**Objetivo**: que la cantidad se escriba bien en singular y en plural en toda la interfaz. Hoy se escribe «1 uds» en
+tres sitios (visto por el orquestador en Chrome tras T-10): el aviso de una decisión rechazada
+(`src/lib/domain/decision-refusal.ts:24`), la lista de pendientes (`pending-reservations.tsx:64`) y la lista de
+pedidos (`src/app/(panel)/pedidos/page.tsx:45`). Sirve a la usabilidad de R1 (lo que se ve del stock se lee bien).
+**Decisión de la persona (30/11)**: corregirlo antes del sello.
+
+**Criterios de aceptación**:
+
+1. Una sola función de dominio, pura, sin E/S (p. ej. `formatUnits(cantidad)` en `src/lib/domain/`), que devuelve
+   «1 ud» para 1 y «N uds» para cualquier otro entero positivo. La usan los tres sitios; no queda ningún «uds»
+   escrito a mano junto a una cantidad en `src/` (comprobado con `grep`).
+2. Pruebas unitarias de la función (1, 2, 10) y de los tres sitios con cantidad 1 y con cantidad 2. **Roja
+   obligatoria**: con el código de hoy, la cantidad 1 enseña «1 uds».
+3. No cambia nada más: textos, avisos, clave de idempotencia, foco y sección de T-10, dos tiendas. Las pruebas que
+   hoy esperan «(2 uds)» siguen igual; las que esperen «1 uds», si las hay, se corrigen **con su motivo**.
+4. Medido por HTTP (envío nativo, `next start -p 3300 -H 127.0.0.1`): con una reserva de 1 unidad, la lista de
+   pendientes dice «1 ud»; tras un rechazo sobre ella, el aviso dice «(1 ud)»; tras confirmarla, la lista de pedidos
+   dice «1 ud».
+5. `npm run verify` → `LIMPIO`, tres veces seguidas.
+
+**Fuera de alcance**: cualquier otro cambio de redacción; i18n (fuera de alcance del producto).
+
+**Después de aprobarla**: el orquestador recorre las dos listas en Chrome y lanza **un solo sello** de 20 `verify`
+sobre el commit final, que cubre T-10 y T-11.
+
+### Tras la ronda 1 (30/11) — APROBADO
+
+- **Testing: APROBADO** ([informe](revisiones/T-11-ronda-1.md)), sin hallazgos B ni M. Cinco mutaciones detectadas
+  (siempre «uds», siempre «ud», «uds» a mano en pendientes y en el aviso, salida de la lista de pedidos cambiada).
+  HTTP en los dos caminos: 13 comprobaciones de T-11 y las 24 de regresión de T-10, sin fallos; `/pedidos` sin
+  sesión → 307 a `/login`, sin tienda → 307 a `/`. Tres `npm run verify` en `LIMPIO` (50 ficheros, 451 pruebas,
+  21:20:07 → 21:24:59).
+- **m1, aceptado por el orquestador**: al extraer la lista de pedidos, cambian los comentarios internos que React
+  pone en el HTML (`<!-- -->`) alrededor de la cantidad; el texto visible es el mismo. El criterio 3 («no cambia
+  nada más») se lee como **texto visible y comportamiento**, no como bytes del marcado interno de React.
+- **No probado** (según Testing): la comparación byte a byte con un build de HEAD (el control de permisos denegó
+  enlazar `node_modules` en una copia y no se buscó otra vía).
+- **Oráculo del orquestador**: `LIMPIO`, `Test Files 50 passed (50)`, `Tests 451 passed (451)` (21:29:11 →
+  21:30:54).
+- **Recorrido del orquestador en Chrome** (`next start` en `127.0.0.1:3200`, 21:31): pendientes «Martillo · 3 uds» y
+  «Martillo · 1 ud»; confirmada la de 1 ud, `/pedidos` enseña «Martillo · 1 ud · confirmado el 30 nov 2026, 21:31».
+  Registro del servidor: 0 errores. Servidor parado por PID.

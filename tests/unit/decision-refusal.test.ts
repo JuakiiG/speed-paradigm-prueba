@@ -11,6 +11,13 @@ describe("aviso de una decisión rechazada que nombra su reserva (T-10 · criter
     );
   });
 
+  // T-11 criterion 2: one unit is written in the singular.
+  it("writes the singular for a reservation of one unit", () => {
+    expect(namedRefusalMessage("cancel", "RS010", { productName: "Cafetera", quantity: 1 })).toBe(
+      "No se pudo cancelar la reserva de Cafetera (1 ud): ya no está pendiente.",
+    );
+  });
+
   it("says that the reservation expired when the confirmation is refused for that reason", () => {
     expect(namedRefusalMessage("confirm", "RS009", RESERVATION)).toBe(
       "No se pudo confirmar la reserva de Cafetera (2 uds): ha caducado.",
