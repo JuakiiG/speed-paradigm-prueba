@@ -7,7 +7,9 @@ import { Field } from "../productos/product-form";
 export type ReserveOption = { id: string; label: string };
 
 // The key is made by the page and travels in a hidden field: a double submit repeats the same key, so the database
-// makes one reservation. The page changes the key only after an accepted reservation (see actions.ts).
+// makes one reservation. The key policy (T-09, criterion 6): the state carries the key of a call that may have stored
+// a reservation, or of a refused field, and the form sends that key again; after a database refusal the state carries
+// none, so the page's new key is sent (a refused call stored nothing; RS005 would refuse the old key for ever).
 export function ReserveForm({
   action,
   options,
@@ -23,7 +25,7 @@ export function ReserveForm({
 
   return (
     <form action={formAction} noValidate className="flex flex-col gap-4">
-      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+      <input type="hidden" name="idempotencyKey" value={values.idempotencyKey || idempotencyKey} />
 
       <div className="flex flex-col gap-1">
         <label htmlFor="productId" className="text-sm font-medium">

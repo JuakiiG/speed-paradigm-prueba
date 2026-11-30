@@ -90,13 +90,18 @@ describe("decideReservationAction: enrutamiento de la decisión (T-08 · H1)", (
     expect(doubles.revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("shows the refusal of the data layer and revalidates nothing", async () => {
+  // T-09 (corrige una afirmación del T-08): antes esta prueba exigía que un rechazo no revalidara nada. Eso afirmaba
+  // el defecto: con dos pestañas, la fila ya no pendiente seguía en la lista y el selector enseñaba el disponible
+  // viejo. Un rechazo de la base también tiene que revalidar el stock, con el mismo aviso.
+  it("shows the refusal of the data layer and revalidates the stock views", async () => {
     doubles.cancelReservationFromForm.mockResolvedValueOnce({ ok: false, message: "La reserva ya no está pendiente" });
 
     const state: FormState = await decideReservationAction({}, decisionForm("cancel"));
 
     expect(state).toEqual({ message: "La reserva ya no está pendiente" });
-    expect(doubles.revalidatePath).not.toHaveBeenCalled();
+    expect(doubles.revalidatePath).toHaveBeenCalledWith("/reservas");
+    expect(doubles.revalidatePath).toHaveBeenCalledWith("/productos");
+    expect(doubles.revalidatePath).toHaveBeenCalledWith("/");
   });
 });
 
@@ -133,8 +138,60 @@ describe("reserveStockAction: envoltorio de reservar (T-08 · H1)", () => {
     expect(state).toEqual({
       fieldErrors: { quantity: "Escribe una cantidad entera entre 1 y 10.000" },
       message: undefined,
-      values: { productId: RESERVATION_ID, quantity: "0" },
+      // T-09 round 2: a refused field echoes the key it was sent, so the next submit keeps it (nothing was stored).
+      values: { productId: RESERVATION_ID, quantity: "0", idempotencyKey: "clave-1" },
     });
     expect(doubles.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  // T-09 criterion 2: a refused reservation for lack of stock must refresh the selector, so its available number
+  // matches the message. A validation error changes nothing, so it still revalidates nothing (test above).
+  it("shows the stock message and revalidates the stock views when the stock is not enough", async () => {
+    doubles.reserveStockFromForm.mockResolvedValueOnce({
+      ok: false,
+      fieldErrors: {},
+      message: "No hay stock suficiente. Disponibles ahora: 5",
+    });
+    const formData = new FormData();
+    formData.set("productId", RESERVATION_ID);
+    formData.set("quantity", "9");
+    formData.set("idempotencyKey", "clave-1");
+
+    const state: FormState = await reserveStockAction({}, formData);
+
+    expect(state).toEqual({
+      fieldErrors: {},
+      message: "No hay stock suficiente. Disponibles ahora: 5",
+      // A database refusal carries no key: the page gives a new one (RS005 binds the old key to other data).
+      values: { productId: RESERVATION_ID, quantity: "9" },
+    });
+    expect(doubles.revalidatePath).toHaveBeenCalledWith("/reservas");
+    expect(doubles.revalidatePath).toHaveBeenCalledWith("/productos");
+    expect(doubles.revalidatePath).toHaveBeenCalledWith("/");
+  });
+
+  // T-09 round 2 (criterion 6): a result we do not know (network cut, timeout, unexpected code) may have stored the
+  // reservation. The state keeps the key of that call, so the form sends it again and the retry gets that reservation.
+  // Mutation: without the echo of the key the state has no key and this test fails.
+  it("keeps the key of a call whose result is unknown, and still refreshes the stock views", async () => {
+    doubles.reserveStockFromForm.mockResolvedValueOnce({
+      ok: false,
+      fieldErrors: {},
+      message: "Ha ocurrido un error inesperado. Inténtalo de nuevo",
+      resultUnknown: true,
+    });
+    const formData = new FormData();
+    formData.set("productId", RESERVATION_ID);
+    formData.set("quantity", "2");
+    formData.set("idempotencyKey", "clave-1");
+
+    const state: FormState = await reserveStockAction({}, formData);
+
+    expect(state).toEqual({
+      fieldErrors: {},
+      message: "Ha ocurrido un error inesperado. Inténtalo de nuevo",
+      values: { productId: RESERVATION_ID, quantity: "2", idempotencyKey: "clave-1" },
+    });
+    expect(doubles.revalidatePath).toHaveBeenCalledWith("/reservas");
   });
 });

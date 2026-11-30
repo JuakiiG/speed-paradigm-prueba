@@ -21,11 +21,25 @@ export async function reserveStockAction(_previous: FormState, formData: FormDat
   };
   const outcome = await reserveStockFromForm(await createActionSupabaseClient(), values);
   if (!outcome.ok) {
-    // The key is not echoed: the page keeps it, so a corrected form reuses it (the refused call stored nothing).
+    // Three kinds of refusal, each with its own key policy (criterion 6 of T-09):
+    // - field error: nothing reached the database; the key is echoed back, so the next submit keeps it.
+    // - unknown result: the call may have stored the reservation; the key is echoed back, so a retry gets that
+    //   reservation and does not take the stock twice.
+    // - database refusal (no stock, product gone, key reused): stored nothing; no key is echoed, so the page's new key
+    //   is used next. A refusal of the database refreshes the stock views (the selector may show a stale number).
+    const fieldRefused = Object.keys(outcome.fieldErrors).length > 0;
+    const keyStaysWithRetry = fieldRefused || outcome.resultUnknown === true;
+    if (!fieldRefused) {
+      revalidateStock();
+    }
     return {
       fieldErrors: outcome.fieldErrors,
       message: outcome.message,
-      values: { productId: readText(formData, "productId"), quantity: readText(formData, "quantity") },
+      values: {
+        productId: readText(formData, "productId"),
+        quantity: readText(formData, "quantity"),
+        ...(keyStaysWithRetry ? { idempotencyKey: readText(formData, "idempotencyKey") } : {}),
+      },
     };
   }
 
@@ -53,11 +67,13 @@ export async function decideReservationAction(_previous: FormState, formData: Fo
   return finishDecision(outcome);
 }
 
+// A refusal (reservation no longer pending, expired, or unknown) is a state the list must show: the row leaves and
+// the selector gets the real available number. It is refreshed with the message, so the refusal stays visible (T-09).
 function finishDecision(outcome: Result<null>): FormState {
+  revalidateStock();
   if (!outcome.ok) {
     return { message: outcome.message };
   }
-  revalidateStock();
   revalidatePath("/pedidos");
   return {};
 }

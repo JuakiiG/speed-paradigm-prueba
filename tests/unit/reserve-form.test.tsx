@@ -76,13 +76,54 @@ describe("ReserveForm (T-07 · criterios 2 y 8, UX-01)", () => {
     expect(quantity.value).toBe("11");
   });
 
-  it("keeps the same key after a refused reservation", async () => {
-    const action = vi.fn(async () => ({ message: "No hay stock suficiente. Disponibles ahora: 8" }));
-    const { container } = render(<ReserveForm action={action} options={OPTIONS} idempotencyKey="clave-1" />);
+  // Key policy (T-09 round 2, criterion 6; m1 of Testing). The form sends the key of its state when the state carries
+  // one, and the key of the page otherwise. These tests read the key that the ACTION receives (the FormData), not the
+  // DOM, so they fail if the form sends another key than the one shown.
+
+  // A database refusal (nothing stored) carries no key in the state: after the page renders again with a new key,
+  // the next submit sends that new key. RS005 binds the old key to other data, so it must not be kept.
+  it("sends the page's new key after a database refusal, because the state carries no key", async () => {
+    const action = vi
+      .fn<FormAction>()
+      .mockResolvedValueOnce({ message: "No hay stock suficiente. Disponibles ahora: 8" })
+      .mockResolvedValue({});
+    const { rerender } = render(<ReserveForm action={action} options={OPTIONS} idempotencyKey="clave-1" />);
 
     fireEvent.click(screen.getByRole("button", { name: "Reservar" }));
-
     expect(await screen.findByText("No hay stock suficiente. Disponibles ahora: 8")).toBeTruthy();
-    expect(container.querySelector('input[name="idempotencyKey"]')?.getAttribute("value")).toBe("clave-1");
+
+    rerender(<ReserveForm action={action} options={OPTIONS} idempotencyKey="clave-2" />);
+    fireEvent.click(screen.getByRole("button", { name: "Reservar" }));
+
+    await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    const first = action.mock.calls[0];
+    const second = action.mock.calls[1];
+    if (!first || !second) throw new Error("hacían falta dos envíos");
+    expect(first[1].get("idempotencyKey")).toBe("clave-1");
+    expect(second[1].get("idempotencyKey")).toBe("clave-2");
+  });
+
+  // A call whose result is unknown may have stored the reservation: its state carries its key, and the next submit
+  // sends that key even though the page now offers a new one. The retry then gets the reservation back, not a copy.
+  it("sends the key of an unknown-result call again, even when the page gives a new key", async () => {
+    const action = vi
+      .fn<FormAction>()
+      .mockResolvedValueOnce({
+        message: "Ha ocurrido un error inesperado. Inténtalo de nuevo",
+        values: { productId: OPTIONS[0]?.id ?? "", quantity: "2", idempotencyKey: "clave-1" },
+      })
+      .mockResolvedValue({});
+    const { rerender } = render(<ReserveForm action={action} options={OPTIONS} idempotencyKey="clave-1" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Reservar" }));
+    expect(await screen.findByText("Ha ocurrido un error inesperado. Inténtalo de nuevo")).toBeTruthy();
+
+    rerender(<ReserveForm action={action} options={OPTIONS} idempotencyKey="clave-2" />);
+    fireEvent.click(screen.getByRole("button", { name: "Reservar" }));
+
+    await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    const second = action.mock.calls[1];
+    if (!second) throw new Error("hacía falta un segundo envío");
+    expect(second[1].get("idempotencyKey")).toBe("clave-1");
   });
 });

@@ -8,6 +8,7 @@ import {
   reserveStockFromForm,
 } from "../../src/lib/data/reservations";
 import { createAnonClient, createShopFor, insertProduct, setUpTwoShops, signUpUser, type TestUser } from "./support/fixtures";
+import type { AppSupabaseClient } from "../../src/lib/data/types";
 import { stockOf } from "./support/ciclo";
 import { backdateReservations } from "./support/tiempo";
 
@@ -242,5 +243,110 @@ describe("confirmar, cancelar y caducar (T-07 · criterios 4 y 5)", () => {
 
     const bobPending = await listPendingReservations(bob.client);
     expect(bobPending.ok && bobPending.value.some((row) => row.id === reservationId)).toBe(false);
+  });
+});
+
+// T-09 round 2 (criterion 6): the reservation is stored, but its answer is lost (a cut between the app and the
+// database, or a code we did not expect). The form sends the same key again, so the retry must get that reservation
+// back and take the stock once. The first call really runs against the database; only its answer is replaced by an
+// error without a code.
+function losingTheFirstAnswer(client: AppSupabaseClient, code = ""): AppSupabaseClient {
+  let lost = false;
+  return new Proxy(client, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop, target);
+      if (prop !== "rpc") return value;
+      return new Proxy(target.rpc, {
+        apply(rpc, _thisArg, args) {
+          const call = Reflect.apply(rpc, target, args);
+          if (lost || args[0] !== "reserve_stock") return call;
+          lost = true;
+          return call.then(() => ({ data: null, error: { code, message: "corte entre la app y la base" } }));
+        },
+      });
+    },
+  });
+}
+
+describe("reservar con resultado desconocido (T-09 ronda 2 · criterio 6)", () => {
+  it("the retry with the same key gets the reservation already stored, and the stock is taken once", async () => {
+    const { alice, aliceShopId } = await setUpTwoShops();
+    const productId = await insertProduct(alice, aliceShopId, "DES-1", 5);
+    const key = randomUUID();
+
+    const lost = await reserveStockFromForm(losingTheFirstAnswer(alice.client), form(productId, "2", key));
+    expect(lost).toMatchObject({ ok: false, resultUnknown: true });
+    expect((await stockOf(alice, productId)).stock_reserved).toBe(2);
+
+    const retry = await reserveStockFromForm(alice.client, form(productId, "2", key));
+    expect(retry.ok).toBe(true);
+    expect((await stockOf(alice, productId)).stock_reserved).toBe(2);
+    const pending = await listPendingReservations(alice.client);
+    expect(pending.ok && pending.value.filter((row) => row.productName === "Producto DES-1").length).toBe(1);
+  });
+
+  // Control: a retry with a NEW key takes the stock a second time, so the test above would catch a lost key.
+  it("control: a retry with a new key takes the stock a second time", async () => {
+    const { alice, aliceShopId } = await setUpTwoShops();
+    const productId = await insertProduct(alice, aliceShopId, "DES-2", 5);
+
+    await reserveStockFromForm(losingTheFirstAnswer(alice.client), form(productId, "2", randomUUID()));
+    const retry = await reserveStockFromForm(alice.client, form(productId, "2", randomUUID()));
+
+    expect(retry.ok).toBe(true);
+    expect((await stockOf(alice, productId)).stock_reserved).toBe(4);
+  });
+});
+
+// T-09 round 3 (H1 of Testing, TST-01): the classification of a failed reserve_stock call by its code. Each case makes
+// the database answer for real (no double of the data layer). A final refusal (RS003, RS004, RS005) must NOT set
+// resultUnknown; a code we did not expect MUST set it. Testing's mutations X1 (every error unknown), X2 (RS005 leaves
+// the refusal set) and X3 (RS003 unknown) each break one of these.
+describe("clasificación de los rechazos de reservar por código (T-09 ronda 3 · H1)", () => {
+  it("RS003 (not enough stock, real) is a final refusal: resultUnknown is not set, and nothing is stored", async () => {
+    const { alice, aliceShopId } = await setUpTwoShops();
+    const productId = await insertProduct(alice, aliceShopId, "CLS-3", 5);
+
+    const outcome = await reserveStockFromForm(alice.client, form(productId, "9"));
+
+    if (outcome.ok) throw new Error("con 5 en stock, pedir 9 debe rechazarse");
+    expect(outcome.message).toBe("No hay stock suficiente. Disponibles ahora: 5");
+    expect(outcome.resultUnknown).toBeFalsy();
+    expect((await stockOf(alice, productId)).stock_reserved).toBe(0);
+  });
+
+  it("RS004 (product of another shop, real) is a final refusal: resultUnknown is not set", async () => {
+    const { alice, bob, bobShopId } = await setUpTwoShops();
+    const bobProduct = await insertProduct(bob, bobShopId, "CLS-4", 5);
+
+    const outcome = await reserveStockFromForm(alice.client, form(bobProduct, "1"));
+
+    if (outcome.ok) throw new Error("el producto de otra tienda debe rechazarse");
+    expect(outcome.message).toBe(NOT_FOUND_PRODUCT);
+    expect(outcome.resultUnknown).toBeFalsy();
+  });
+
+  it("RS005 (key already used with other data, real) is a final refusal: resultUnknown is not set", async () => {
+    const { alice, aliceShopId } = await setUpTwoShops();
+    const productId = await insertProduct(alice, aliceShopId, "CLS-5", 5);
+    const key = randomUUID();
+    expect((await reserveStockFromForm(alice.client, form(productId, "1", key))).ok).toBe(true);
+
+    const outcome = await reserveStockFromForm(alice.client, form(productId, "2", key));
+
+    if (outcome.ok) throw new Error("la misma clave con otra cantidad debe rechazarse");
+    expect(outcome.message).toBe("Esa reserva ya se hizo con otros datos");
+    expect(outcome.resultUnknown).toBeFalsy();
+    expect((await stockOf(alice, productId)).stock_reserved).toBe(1);
+  });
+
+  it("a code we did not expect (XX999) is an unknown result: resultUnknown is true, and the stored change is kept", async () => {
+    const { alice, aliceShopId } = await setUpTwoShops();
+    const productId = await insertProduct(alice, aliceShopId, "CLS-U", 5);
+
+    const outcome = await reserveStockFromForm(losingTheFirstAnswer(alice.client, "XX999"), form(productId, "2"));
+
+    expect(outcome).toMatchObject({ ok: false, resultUnknown: true });
+    expect((await stockOf(alice, productId)).stock_reserved).toBe(2);
   });
 });

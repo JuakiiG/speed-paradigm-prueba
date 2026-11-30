@@ -16,7 +16,7 @@
 | T-06 | **Productos y stock bajo**: listado con disponible, alta, ajuste y aviso de stock bajo; navegación común del panel y el menor H5 de T-05 | R3 | **aprobada** (ronda 3), con 4 observaciones menores → repaso final (teclado, foco y «Cargando…» sin probar en navegador; `POST` sin sesión redirigido con 307) | [ronda 1 · RECHAZADO](revisiones/T-06-ronda-1.md) · [ronda 2 · RECHAZADO](revisiones/T-06-ronda-2.md) · [ronda 3 · APROBADO](revisiones/T-06-ronda-3.md) |
 | T-07 | **Reservas y pedidos**: reservar (cantidad entera y en rango validada antes del `rpc`; casos `null`, H1 de T-03b), confirmar, cancelar, liberar caducadas al consultar y lista de pedidos | R1, R2 | **no aprobada** tras 4 rondas (commit `b067f2f`): las pantallas y la capa de datos están medidas en verde (H1, H2 y los menores, cerrados en la ronda 2); quedan abiertos H3 (el aviso de error no llega al HTML sin JavaScript en `next start`; traspasado a T-08) y H4 (límite de 10 s agotado de forma intermitente en pruebas que atrasan el tiempo; en el caso medido, un parón de todo el equipo, no una petición lenta). **Decisión de la persona (30/11)**: se cierra así y, antes de entregar, 20 `verify` seguidos con el equipo en calma | [r1](revisiones/T-07-ronda-1.md) · [r2](revisiones/T-07-ronda-2.md) · [r3](revisiones/T-07-ronda-3.md) · [r4](revisiones/T-07-ronda-4.md) · todas RECHAZADO |
 | T-08 | **Avisos de validación también sin JavaScript**: en `next start`, el aviso de un error llega al HTML del envío nativo en login, productos y reservas (H3 de T-07; decisión de la persona del 30/11: arreglarlo aunque la entrega se retrase). Cambia la configuración de toda la app (`cacheComponents`) y vuelve a medir el acceso de T-05 y T-06. Incluye que el selector de producto no se vacíe tras un error | R4 | **aprobada** (ronda 2): 10 de 10 avisos en el HTML del envío nativo, rutas de datos dinámicas, dos tiendas sin filtraciones; cierra H3 de T-07. Un defecto visto después en el navegador → T-09 | [ronda 1 · RECHAZADO](revisiones/T-08-ronda-1.md) · [ronda 2 · APROBADO](revisiones/T-08-ronda-2.md) |
-| T-09 | **La lista de pendientes se pone al día tras un rechazo**: si la reserva ya no está pendiente (otra pestaña, caducada), además del aviso desaparece la fila y se actualiza el disponible, sin recargar (criterio 5 de T-07; visto por el orquestador en Chrome con dos pestañas) | R1 | pendiente | — |
+| T-09 | **La lista de pendientes se pone al día tras un rechazo**: si la reserva ya no está pendiente (otra pestaña, caducada), además del aviso desaparece la fila y se actualiza el disponible, sin recargar (criterio 5 de T-07; visto por el orquestador en Chrome con dos pestañas). En la ronda 2 se añadió que un fallo de resultado desconocido al reservar conserva la clave de idempotencia (criterio 6) | R1, R2 | aprobada (ronda 3) | [r1](revisiones/T-09-ronda-1.md) · [r2](revisiones/T-09-ronda-2.md) · [r3](revisiones/T-09-ronda-3.md) |
 | README | Límites conocidos de la plataforma (de T-03b): PostgREST responde con su propio texto cuando un valor no convierte al tipo del parámetro (`1.5`, `true`, uuid mal formado, enteros fuera de rango, NUL), PGRST202 si faltan o sobran claves, y coacciona `"5"` a 5. La app nunca lo provoca: valida antes en la Server Action. **De T-04**: el interbloqueo entre liberaciones simultáneas de reservas caducadas se evita por diseño (bloqueo de las reservas en orden de id); la prueba de estrés que lo vigila **no lo detecta de forma fiable** cuando se quita ese orden: entre 0 de 10 y 7 de 10 ejecuciones según la tanda (medidas de Develop y de Testing el 29/11, sin explicación para la diferencia). Con el orden puesto no ha fallado en ninguna medición | R5 | pendiente | — |
 
 ---
@@ -687,3 +687,76 @@ del stock es lo que hay).
 **Prueba roja**: obligatoria.
 
 **Fuera de alcance**: tiempo real, sondeo periódico, avisar de que otro usuario ha cambiado algo.
+
+### Tras la ronda 1 (30/11) — Testing aprueba; el orquestador pide una ronda 2
+
+- **Testing: APROBADO** ([informe](revisiones/T-09-ronda-1.md)), con un hallazgo menor (m1). Tres `npm run verify`
+  en `LIMPIO` (412 pruebas en 44 ficheros), cinco mutaciones detectadas, medido por HTTP con dos sesiones del mismo
+  usuario y con dos tiendas. Los criterios 1 a 5, tal como estaban escritos, se cumplen.
+- **Por qué no se cierra aquí**: la entrega refresca los datos tras **cualquier** respuesta de error de reservar que
+  no sea de un campo, y al refrescar la página pinta una **clave de idempotencia nueva**. Para un rechazo de la base
+  (RS002–RS005) es correcto: la base ha contestado y no ha guardado nada. Pero `src/lib/data/reservations.ts:39`
+  manda por el mismo camino los fallos **de resultado desconocido** (corte de red o tiempo agotado entre la app y la
+  base, un código no previsto: `failure()` los traduce al mensaje genérico). En ese caso la reserva puede haberse
+  guardado, y es justo el reintento para el que existe la clave (T-07, criterio 2: «doble clic, reintento»). Antes
+  de T-09, con JavaScript, la clave se conservaba y el reintento devolvía la reserva ya hecha; con la entrega, el
+  reintento lleva una clave nueva y puede apartar dos veces. Testing lo dejó como **«no probado»** (no se puede
+  provocar por HTTP sin tocar la base). No es un fallo de Testing ni de Develop: **el criterio no lo pedía**; es un
+  hueco de la definición de la tarea, que es del orquestador. Leído en el código por el orquestador, no medido.
+- **Criterio 6 (nuevo)**: tras un fallo de **resultado desconocido** al reservar, el formulario que el usuario
+  vuelve a enviar lleva **la misma clave** que el envío fallido, con JavaScript y en el envío nativo; si la primera
+  llamada llegó a guardar la reserva, el reintento la devuelve y el stock se aparta **una sola vez**. Los rechazos
+  de dominio de la base siguen refrescando lista y selector (criterios 1 y 2) y pueden estrenar clave. Pruebas: la
+  del envoltorio para el fallo desconocido (con su mutación) y una en `tests/db/` con un cliente cuya primera
+  llamada a `reserve_stock` se ejecuta de verdad y cuya respuesta se sustituye por un error sin código: el segundo
+  envío con la clave que conserva el formulario devuelve la misma reserva y aparta una vez. Roja obligatoria.
+- **m1** entra en la ronda 2: la prueba «keeps the same key after a refused reservation» solo comprueba que el
+  formulario enseña la clave que recibe; tiene que decir lo que comprueba, y la política de la clave (cuándo se
+  conserva y cuándo se estrena) tiene que estar fijada por una prueba que falle si cambia.
+- **Dato para H4** (tiempo agotado intermitente de T-07): dos de las tres tandas de Develop (14:22:42 → 14:26:44)
+  coincidieron con una instalación de paquetes de otra sesión en el mismo disco (14:23:15 → 14:25:27, hora dada
+  por esa sesión) y las dos dieron `LIMPIO`. Las tres de Testing, sin instalaciones, también. Una instalación en
+  el disco no basta para reproducirlo; la causa sigue sin demostrar.
+
+### Tras la ronda 2 (30/11) — RECHAZADO
+
+- **Testing: RECHAZADO** ([informe](revisiones/T-09-ronda-2.md)) por un hallazgo mayor, **H1 (TST-01)**: la capa de
+  datos clasifica los errores de reservar por código (rechazo final RS001–RS005 frente a resultado desconocido),
+  pero ninguna prueba falla si esa clasificación cambia. Tres mutaciones suyas quedan sin detectar: todo error es
+  desconocido, RS005 deja de ser rechazo final (el usuario se quedaría bloqueado con una clave ligada a otros
+  datos) y RS003 pasa a desconocido. El orquestador lo acepta tal cual: es la pieza de la que depende el criterio 6.
+- **Lo demás, medido por Testing**: criterios 1, 2, 3 y 6 por HTTP en los dos caminos; seis mutaciones detectadas;
+  tres `npm run verify` en `LIMPIO` (416 pruebas en 44 ficheros, 15:00:31 → 15:05:27). Retirar la prueba de m1 y
+  sustituirla por dos **no debilita** la batería, a juicio de Testing.
+- **Ronda 3**: pruebas con rechazos **reales** de RS003, RS004 y RS005 a través de `reserveStockFromForm` que fijen
+  que no son resultado desconocido, y otra que fije que un código no previsto sí lo es. Roja obligatoria (las tres
+  mutaciones de Testing tienen que hacerlas fallar).
+- **Observación de Testing fuera de criterio**: si el usuario recarga la página tras un fallo de resultado
+  desconocido, la clave se pierde. Se acepta como límite: una recarga es una página nueva. Al README.
+
+### Tras la ronda 3 (30/11) — APROBADO
+
+- **Testing: APROBADO** ([informe](revisiones/T-09-ronda-3.md)). H1 cerrado: ocho mutaciones suyas sobre la
+  clasificación, seis detectadas por las pruebas nuevas contra la base; `src/` idéntico al de la ronda 2 (`cmp`),
+  así que se apoya en la medición por HTTP de esa ronda. Tres `npm run verify` en `LIMPIO` (420 pruebas en 44
+  ficheros, 15:37:01 → 15:42:16). Corrige además su ronda 2: la mutación X3 de entonces no era válida.
+- **Dos menores que quedan abiertos, sin tarea**: m1, un error con código **ausente** (`undefined`) tratado como
+  rechazo final no lo detecta ninguna prueba (el caso real, código vacío, que es lo que pone `postgrest-js` en un
+  fallo de transporte, sí); m2, RS001 y RS002 no tienen prueba propia en la clasificación porque la validación de
+  la app impide que lleguen a la base (28 de 28 entradas rechazadas no llaman a `rpc`, medido por Testing).
+- **Oráculo del orquestador**: `LIMPIO`, `Test Files 44 passed (44)`, `Tests 420 passed (420)` (15:44:12 →
+  15:46:02).
+- **Recorrido del orquestador en Chrome** (`next start`, dos pestañas del mismo usuario, 15:47–15:48). Criterio 1:
+  reserva de 2 en la pestaña A, cancelada en A; en la B, con la pantalla vieja, «Confirmar» → aviso «La reserva ya
+  no está pendiente», **la fila desaparece** («No hay reservas pendientes») y el selector pasa a «disponible 6».
+  Criterio 2: A reserva 5 (disponible 1); B, que aún enseña 6, pide 4 → «No hay stock suficiente. Disponibles
+  ahora: 1», el selector pasa a «disponible 1» conservando producto y cantidad, la lista enseña la reserva de A y
+  la clave del formulario es nueva (rechazo de la base). Confirmar desde B → `/pedidos` la lista y `/productos`
+  queda en físico 1, reservado 0, disponible 1. Registro del servidor: 0 errores.
+- **Observación del orquestador, sin tarea**: el aviso de una decisión rechazada sigue en pantalla hasta la
+  siguiente decisión o hasta recargar, aunque entre medias la lista cambie por otra acción (se vio «La reserva ya
+  no está pendiente» sobre una reserva distinta, recién llegada). Es cierto respecto de la acción que lo causó,
+  pero puede confundir.
+- **No probado**: el fallo de resultado desconocido en un navegador o por HTTP (no se puede provocar sin tocar la
+  base: lo cubren la prueba del envoltorio y la de `tests/db/` con la respuesta sustituida); sin JavaScript en un
+  navegador real; Vercel.

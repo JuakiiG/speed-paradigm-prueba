@@ -16,6 +16,10 @@ export type OrderDto = { id: string; productName: string; quantity: number; conf
 // Every function starts with the session check, so a visitor without session gets the same answer on every path.
 // RLS limits each query to the caller's shop; another shop's reservation or product is simply not found.
 
+// Codes that reserve_stock raises before it stores anything (RS001 to RS005, see the migrations). A refusal with one
+// of these codes is final: nothing was stored. Any other error is an unknown result.
+const RESERVATION_REFUSAL_CODES = new Set(["RS001", "RS002", "RS003", "RS004", "RS005"]);
+
 // Validates first, then asks the database to reserve. The database answers a repeated key with the first reservation,
 // so a double submit with the same key never takes the stock twice. Returns the reservation id.
 export async function reserveStockFromForm(client: AppSupabaseClient, values: ReservationValues): Promise<FormOutcome<string>> {
@@ -36,7 +40,14 @@ export async function reserveStockFromForm(client: AppSupabaseClient, values: Re
     if (error.code === "RS003") {
       return { ok: false, fieldErrors: {}, message: await insufficientStockMessage(client, checked.value.productId) };
     }
-    return { ok: false, fieldErrors: {}, message: failure(error, "other").message };
+    // Any other failure may have stored the reservation (a cut, a timeout, a code we did not expect): the caller
+    // keeps the key it sent, so the retry gets that reservation back and does not take the stock twice.
+    return {
+      ok: false,
+      fieldErrors: {},
+      message: failure(error, "other").message,
+      resultUnknown: !RESERVATION_REFUSAL_CODES.has(error.code ?? ""),
+    };
   }
   return { ok: true, value: data.id };
 }
