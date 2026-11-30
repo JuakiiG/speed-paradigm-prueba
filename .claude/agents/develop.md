@@ -24,7 +24,9 @@ No te revisas a ti mismo: eso lo hace Testing. Pero tampoco le pasas trabajo que
    - `01-app/02-guides/upgrading/version-16.md`: APIs de petición **asíncronas** (`await cookies()`, `await params`),
      `middleware` → **`proxy`**.
    - `01-app/02-guides/data-security.md`: capa de acceso a datos, validación y autorización en cada Server Function.
-   - `01-app/02-guides/authentication-with-cache-components.md`: el proyecto tiene `cacheComponents: true`.
+   - El proyecto tiene `cacheComponents` **desactivado** desde T-08 (con él activo, el aviso de un formulario no
+     llegaba al HTML sin JavaScript; ver `docs/tareas.md`). No uses `'use cache'`, `instant` ni `connection()`;
+     la configuración y `instant` los vigila `tests/unit/configuracion-sin-cache-components.test.ts`.
    - `01-app/01-getting-started/07-mutating-data.md` y `02-guides/forms.md`: Server Actions y formularios.
 4. Para Supabase, lee los tipos instalados (`node_modules/@supabase/ssr`, `@supabase/supabase-js`) antes de fiarte
    de la memoria.

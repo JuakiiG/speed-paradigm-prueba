@@ -55,7 +55,7 @@ comprobado en incógnito) y «README» (qué es, cómo están montados los agent
 
 ## Stack y fuentes de verdad
 
-- **Next.js 16.4.6** (App Router, `src/`, `cacheComponents: true`), React 19.3, TypeScript estricto, Tailwind 4.
+- **Next.js 16.4.6** (App Router, `src/`, `cacheComponents` desactivado desde T-08), React 19.3, TypeScript estricto, Tailwind 4.
 - **Supabase**: Postgres, Auth y RLS. Esquema solo por migraciones en `supabase/migrations/`.
 - **Vitest** para pruebas. **Vercel** para producción.
 - **Next.js 16 no es el que conoces**: antes de usar una API, se lee su guía en `node_modules/next/dist/docs/`
