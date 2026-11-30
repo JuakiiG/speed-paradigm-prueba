@@ -53,8 +53,8 @@ export function ProductForm({
   );
 }
 
-// One labelled input; its error is linked to it and announced.
-function Field({
+// One labelled input; its error is linked to it and announced. Exported so the reservation form uses the same one (T-07).
+export function Field({
   name,
   label,
   defaultValue,

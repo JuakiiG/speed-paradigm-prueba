@@ -1,0 +1,71 @@
+"use client";
+
+import { useActionState } from "react";
+import type { FormAction } from "../../../lib/domain/form-state";
+import { Field } from "../productos/product-form";
+
+export type ReserveOption = { id: string; label: string };
+
+// The key is made by the page and travels in a hidden field: a double submit repeats the same key, so the database
+// makes one reservation. The page changes the key only after an accepted reservation (see actions.ts).
+export function ReserveForm({
+  action,
+  options,
+  idempotencyKey,
+}: {
+  action: FormAction;
+  options: ReserveOption[];
+  idempotencyKey: string;
+}) {
+  const [state, formAction, pending] = useActionState(action, {});
+  const values = state.values ?? {};
+  const errors = state.fieldErrors ?? {};
+
+  return (
+    <form action={formAction} noValidate className="flex flex-col gap-4">
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+
+      <div className="flex flex-col gap-1">
+        <label htmlFor="productId" className="text-sm font-medium">
+          Producto
+        </label>
+        <select
+          id="productId"
+          name="productId"
+          defaultValue={values.productId ?? ""}
+          aria-invalid={errors.productId ? true : undefined}
+          aria-describedby={errors.productId ? "productId-error" : undefined}
+          className="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 aria-[invalid=true]:border-red-700 dark:bg-zinc-900"
+        >
+          <option value="">Elige un producto</option>
+          {options.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        {errors.productId ? (
+          <p id="productId-error" role="alert" className="text-sm text-red-700">
+            {errors.productId}
+          </p>
+        ) : null}
+      </div>
+
+      <Field name="quantity" label="Cantidad" inputMode="numeric" defaultValue={values.quantity} error={errors.quantity} />
+
+      {state.message ? (
+        <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
+          {state.message}
+        </p>
+      ) : null}
+
+      <button
+        type="submit"
+        disabled={pending}
+        className="rounded-md bg-zinc-900 px-4 py-2 text-base font-medium text-white hover:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:opacity-60"
+      >
+        {pending ? "Reservando…" : "Reservar"}
+      </button>
+    </form>
+  );
+}

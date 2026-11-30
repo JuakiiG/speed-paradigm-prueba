@@ -13,6 +13,9 @@ export default defineConfig({
           name: "unit",
           include: ["tests/unit/**/*.test.{ts,tsx}"],
           environment: "node",
+          // Fixed host zone for the unit tests (production runs in UTC): a date test must not pass only because
+          // the machine that runs it is in the zone the test expects (T-07 H2, TST-01).
+          env: { TZ: "UTC" },
         },
       },
       {

@@ -14,7 +14,8 @@
 | T-04 | Confirmar (pedido), cancelar y caducar reservas | R1 | **no aprobada** tras 4 rondas (commit `4092880`): H1–H4 y la mitad de H5 cerrados; queda abierta la fiabilidad de la prueba de liberaciones simultáneas (H5 parte 1 y H6). **Decisión de la persona (29/11)**: no se abre una ronda 5; la prueba vuelve a la versión de la ronda 3 (la más sensible de las medidas) y el límite va al README | [r1](revisiones/T-04-ronda-1.md) · [r2](revisiones/T-04-ronda-2.md) · [r3](revisiones/T-04-ronda-3.md) · [r4](revisiones/T-04-ronda-4.md) · todas RECHAZADO |
 | T-05 | **Acceso y tienda**: login, alta de tienda, salir, rutas protegidas, cliente tipado con `Database` (H2 de T-03b) y traducción de errores de la base (SKU duplicado, R2-4 de T-02; 42501 sin sesión → «inicia sesión»). La T-05 original se parte en T-05, T-06 y T-07 (ver «Reparto de la capa de la app») | R3, R4 | **aprobada** (ronda 3), con un menor → T-06 (H5: retirar `src/app/login/loading.tsx`, que cambia la redirección real de `/login` con sesión por una dentro de la respuesta) | [ronda 1 · RECHAZADO](revisiones/T-05-ronda-1.md) · [ronda 2 · RECHAZADO](revisiones/T-05-ronda-2.md) · [ronda 3 · APROBADO](revisiones/T-05-ronda-3.md) |
 | T-06 | **Productos y stock bajo**: listado con disponible, alta, ajuste y aviso de stock bajo; navegación común del panel y el menor H5 de T-05 | R3 | **aprobada** (ronda 3), con 4 observaciones menores → repaso final (teclado, foco y «Cargando…» sin probar en navegador; `POST` sin sesión redirigido con 307) | [ronda 1 · RECHAZADO](revisiones/T-06-ronda-1.md) · [ronda 2 · RECHAZADO](revisiones/T-06-ronda-2.md) · [ronda 3 · APROBADO](revisiones/T-06-ronda-3.md) |
-| T-07 | **Reservas y pedidos**: reservar (cantidad entera y en rango validada antes del `rpc`; casos `null`, H1 de T-03b), confirmar, cancelar, liberar caducadas al consultar y lista de pedidos | R1, R2 | pendiente | — |
+| T-07 | **Reservas y pedidos**: reservar (cantidad entera y en rango validada antes del `rpc`; casos `null`, H1 de T-03b), confirmar, cancelar, liberar caducadas al consultar y lista de pedidos | R1, R2 | **no aprobada** tras 4 rondas: las pantallas y la capa de datos están medidas en verde (H1, H2 y los menores, cerrados en la ronda 2); quedan abiertos H3 (el aviso de error no llega al HTML sin JavaScript en `next start`; traspasado a T-08) y H4 (límite de 10 s agotado de forma intermitente en pruebas que atrasan el tiempo; en el caso medido, un parón de todo el equipo, no una petición lenta). **Decisión de la persona (30/11)**: se cierra así y, antes de entregar, 20 `verify` seguidos con el equipo en calma | [r1](revisiones/T-07-ronda-1.md) · [r2](revisiones/T-07-ronda-2.md) · [r3](revisiones/T-07-ronda-3.md) · [r4](revisiones/T-07-ronda-4.md) · todas RECHAZADO |
+| T-08 | **Avisos de validación también sin JavaScript**: en `next start`, el aviso de un error llega al HTML del envío nativo en login, productos y reservas (H3 de T-07; decisión de la persona del 30/11: arreglarlo aunque la entrega se retrase). Cambia la configuración de toda la app (`cacheComponents`) y vuelve a medir el acceso de T-05 y T-06 | R4 | pendiente (después de T-07) | — |
 | README | Límites conocidos de la plataforma (de T-03b): PostgREST responde con su propio texto cuando un valor no convierte al tipo del parámetro (`1.5`, `true`, uuid mal formado, enteros fuera de rango, NUL), PGRST202 si faltan o sobran claves, y coacciona `"5"` a 5. La app nunca lo provoca: valida antes en la Server Action. **De T-04**: el interbloqueo entre liberaciones simultáneas de reservas caducadas se evita por diseño (bloqueo de las reservas en orden de id); la prueba de estrés que lo vigila **no lo detecta de forma fiable** cuando se quita ese orden: entre 0 de 10 y 7 de 10 ejecuciones según la tanda (medidas de Develop y de Testing el 29/11, sin explicación para la diferencia). Con el orden puesto no ha fallado en ninguna medición | R5 | pendiente | — |
 
 ---
@@ -464,3 +465,156 @@ pantalla, con las garantías de R1 y R2 que ya da la base.
 **Prueba roja**: obligatoria.
 
 **Fuera de alcance**: datos del cliente final, edición de una reserva, historial de canceladas, tiempo real.
+
+**Decisiones del orquestador tras la ronda 1** ([informe](revisiones/T-07-ronda-1.md), RECHAZADO; 30/11):
+
+- **H3 (aviso de error en el envío nativo) entra en la tarea.** El login ya pone el aviso en el HTML sin JavaScript
+  y los formularios del panel no: hay una forma estándar que funciona en este mismo repositorio. Develop busca la
+  diferencia con el login (diagnóstico acotado a 30 minutos) y la aplica a los formularios de `/reservas`. Si la
+  causa es la misma en `/productos` (T-06, aprobada sin detectarlo) y el arreglo es el mismo cambio, **se amplía el
+  alcance de T-07 a esos formularios**, con su prueba: no cuenta como REP-01. Si la causa resulta ser un límite de
+  la plataforma y no una diferencia de nuestro código, Develop para y lo devuelve como Bloqueo, con la evidencia;
+  no se baja otra capa.
+- **m3 (sin `loading.tsx`) no aplica**, por la misma decisión de T-05 y T-06: las páginas del panel usan
+  `instant = false` para no enseñar nada antes de decidir el acceso. «Cargando…» al navegar queda para el repaso
+  final en navegador.
+- **m1**: la guarda de sesión de la capa de datos lleva su prueba propia, con el patrón que ya usan las pruebas
+  de envoltorios de `tests/unit/`.
+
+**Decisión del orquestador antes de la ronda 2 (H3, devuelto por Develop como Bloqueo; 30/11)**:
+
+- Develop midió que la diferencia no está entre el login y el panel, sino **entre modos**: con `next dev` el aviso
+  llega al HTML del envío nativo en los tres formularios; con `next start`, en ninguno, tampoco en el login.
+- **Medido por el orquestador** (`next build` + `next start`, puerto 3200, envío nativo del login con los campos
+  vacíos): `POST /login` → 200; `role="alert"` en el HTML: 0; `aria-invalid="true"`: 0; `fieldErrors` solo en el
+  payload. La premisa de la decisión anterior («el login ya lo pone») no se sostiene en modo producción.
+- Por tanto se aplica la salida prevista: **no es una diferencia de nuestro código y no se baja otra capa**. El
+  código sigue la guía instalada (`useActionState` en un Client Component). El alcance del envío nativo queda como
+  está escrito en «Antes de empezar»: la acción se ejecuta o se rechaza bien y no devuelve 500. Que el aviso de un
+  error de validación se vea **sin JavaScript** en modo producción no se cuenta como cumplimiento de UX-01: es
+  **deuda cruzada** de T-05, T-06 y T-07 y va al README como límite conocido. Con JavaScript, el aviso lo cubren
+  las pruebas de Testing Library; en navegador se comprueba en el recorrido de cierre.
+- No se rebaja UX-01: lo que exige (etiqueta, error asociado al campo y anunciado, foco, controles nativos) se
+  sigue midiendo con JavaScript, que es como la app se sirve.
+
+**Decisión de la persona tras la ronda 2** ([informe](revisiones/T-07-ronda-2.md), RECHAZADO; 30/11):
+
+- Testing no dio por demostrado que H3 sea un límite de la plataforma y lo escaló. **La persona decide investigarlo
+  una ronda** (la 3), con tiempo acotado, antes de documentarlo como límite. Sustituye a la decisión anterior del
+  orquestador en lo que se contradigan.
+- Salidas posibles de la investigación: (a) hay una forma documentada de que el aviso llegue al HTML en
+  `next start` → se aplica a los tres formularios (login, productos y reservas; el alcance de T-07 se amplía a
+  ellos, con su prueba y su medida por HTTP); (b) la causa queda **demostrada** como comportamiento de la
+  plataforma (con la cita de la guía o del código instalado y un experimento que lo aísle) → README, límite
+  conocido; (c) nada concluyente en el tiempo dado → se dice tal cual y vuelve a la persona.
+- H4 sigue su curso en la misma ronda: primero localizar en qué paso está la espera, después arreglar la causa.
+
+**Resultado de la investigación (ronda 3) y decisión de la persona (30/11)**:
+
+- Develop lo aisló con experimentos en un worktree temporal (entrega de la ronda 3, experimentos X0–X3): con la
+  configuración actual, el envío nativo del login en `next start` da `role="alert"` 0; con `cacheComponents`
+  desactivado (lo que obliga a quitar `partialPrefetching` e `instant` de las 6 páginas), da 1, con el texto
+  visible y `aria-invalid="true"`, también en `/productos/nuevo`. La guía instalada no documenta ninguna forma de
+  conseguirlo con `cacheComponents` activo.
+- **La persona decide arreglarlo, aunque la entrega se retrase**: «es prioritario entregar algo en condiciones».
+- **El orquestador lo saca de T-07 y abre T-08**: es un cambio de configuración de toda la app que reabre
+  decisiones de T-05 y T-06 (qué se enseña antes de decidir el acceso), no cabe en la última ronda de una tarea de
+  pantallas y necesita sus propios criterios y sus propias rondas. En T-07, H3 queda **abierto y traspasado a
+  T-08**, no cumplido: T-07 no puede decir que cumple UX-01 en el envío nativo, y la entrega no sale sin T-08.
+
+**Tras la ronda 3** ([informe](revisiones/T-07-ronda-3.md), RECHAZADO; 30/11):
+
+- Testing no aceptó por su cuenta aprobar T-07 con H3 traspasado y pidió la decisión por escrito. **La persona
+  acepta (30/11) que T-07 se apruebe aparte**, con H3 abierto y traspasado a T-08, que se hace justo después con
+  sus propias rondas. La entrega no sale sin T-08.
+- **H4 sigue abierto y es lo único que decide la ronda 4** (la última): en la primera de las tres `verify` de
+  Testing saltó el límite de 10 s en otra prueba que atrasa el tiempo («an expired reservation leaves the pending
+  list…»). Van 3 esperas en ejecuciones completas de Testing y 1 en 28 aisladas; Develop no la vio en 110
+  ejecuciones ni el orquestador en 200 llamadas de lectura al CLI. Las tres pruebas que han fallado son de
+  `tests/db/reservas-datos.test.ts` y las tres atrasan el tiempo y después llaman a la capa de datos.
+
+**Tras la ronda 4** ([informe](revisiones/T-07-ronda-4.md), RECHAZADO; 30/11). **T-07 se cierra sin aprobar**:
+
+- **Develop, ronda 4**: 12 `vitest run` completos con todas las peticiones registradas (13 764 peticiones, la más
+  lenta de 178 ms; 360 llamadas al CLI, la más lenta de 2,7 s) y ninguna espera. Sin cambios de código: no había
+  causa que arreglar.
+- **Orquestador**: 200 llamadas de lectura y 300 de escritura al CLI, la más lenta de 3,3 s. Para que la medida
+  ocurriera en las ejecuciones de Testing, las únicas donde había fallado, se preparó una sonda que no toca el
+  repositorio (precarga de Node: cada `fetch` con su duración y cada parón del bucle de eventos).
+- **Testing, ronda 4, con la sonda**: 3 `verify` y 7 `vitest run` limpios; la 8.ª ejecución agotó los 10 s en
+  **una prueba de T-04** (`ciclo-reserva.test.ts`, «libera solo las vencidas de la tienda…»), no de T-07. En esa
+  ejecución (12:26:22–12:28:45) ninguna petición tardó más de 566 ms; hubo 12 parones de proceso, cinco procesos
+  a la vez sin poder ejecutar nada durante 6–6,8 s, el arranque tardó 38 s y la ejecución entera 143 s (las
+  limpias, unos 68 s). La ventana coincide con una instalación de paquetes de otra sesión de trabajo en el mismo
+  disco (12:26:10–12:27:32). **Es una coincidencia medida, no una causa demostrada**: no se midió el equipo (CPU,
+  disco) y las tres esperas anteriores no tienen registro.
+- **Postura de Testing**: no aprueba mientras `npm run verify` pueda dar `NO LIMPIO` sin que el código lo cause;
+  pide demostrar la causa o estabilizar el equipo y después 20 `verify` seguidos en `LIMPIO`. **Postura de
+  Develop**: no hay defecto de código que corregir; no lo reproduce.
+- **Decisión de la persona (30/11)**: T-07 se cierra con su commit, **marcada como no aprobada por Testing**. H4
+  queda escrito como parón del equipo bajo carga ajena. Antes de entregar, con T-08 hecha y sin otras sesiones
+  trabajando, **20 `npm run verify` seguidos con la sonda** sobre el código final; si alguno falla, se mide el
+  equipo en esa ventana antes de decidir nada. El límite de 10 s y las pruebas no se tocan.
+- **Lo que sí queda de H4 en el repositorio** (rondas 2 y 3): las pruebas llaman al binario local del CLI en lugar
+  de `npx` (de unos 3,3 s a 1,2 s por llamada) y la zona horaria de las pruebas unitarias es fija (`TZ: "UTC"`).
+- **Medido por el orquestador después del informe (30/11)**: `npm run verify` → `LIMPIO`, 41 ficheros, 396 pruebas
+  (12:36–12:38). Recorrido en Chrome contra `next build` + `next start` (puerto 3200), con el árbol quieto: sin
+  sesión, `/reservas` lleva a `/login`; entrar, alta de tienda y de producto; reserva sin producto y con cantidad
+  `0` → los dos avisos de campo; reserva de más unidades de las que hay → «No hay stock suficiente. Disponibles
+  ahora: 10», con la **misma** clave de idempotencia en el formulario; reserva válida → aparece en Pendientes con
+  su caducidad en hora de Madrid, el selector pasa a «disponible 6» y la clave es **nueva**; confirmar → sale de
+  Pendientes y aparece en `/pedidos` («confirmado el 30 nov 2026, 12:42»); otra reserva y cancelar → el disponible
+  vuelve a 6; `/productos` → físico 6, reservado 0, disponible 6; «Salir» → `/login` sin ningún dato de la tienda
+  en el documento. El selector y el envío funcionan con el teclado. Registro del servidor: 0 líneas de error.
+- **Defecto visto en el navegador, que ni Develop ni Testing podían ver** (pasa a T-08, criterio 10): tras un
+  aviso de error del formulario de reserva (stock insuficiente), **el selector de producto vuelve a «Elige un
+  producto»** aunque la cantidad sí se conserva; hay que volver a elegirlo. Reproducido dos veces, una eligiendo
+  el producto con el teclado.
+
+---
+
+## T-08 · Avisos de validación también sin JavaScript
+
+**Objetivo**: que en modo producción quien envía un formulario sin JavaScript (o antes de que la página termine de
+hidratarse) vea el aviso de su error, en el login, en productos y en reservas. Cierra H3 de T-07.
+
+**Origen**: H3 de T-07 (rondas 1 a 3) y el experimento X3 de Develop: con `cacheComponents` desactivado, el envío
+nativo en `next start` trae el aviso en el HTML; con la configuración de hoy, no. **Decisión de la persona (30/11)**:
+se arregla aunque la entrega se retrase. Sirve a R4: lo que se evalúa es la app en producción.
+
+**Criterios de aceptación**:
+
+1. **Configuración**: `cacheComponents` y `partialPrefetching` desactivados y `instant` retirado de las páginas, o
+   la alternativa más pequeña que documente la guía instalada y consiga lo mismo. Cada cambio, contrastado con la
+   guía. Lo que quede sin efecto o describa la configuración vieja (llamadas, comentarios, pruebas) se deja
+   coherente; una prueba que afirmaba la decisión anterior se corrige **con su motivo en la entrega**, no se borra.
+2. **El aviso llega al HTML del envío nativo** con `next build` + `next start` (medido por HTTP, sin contar los
+   `<script>`), con su texto, `role="alert"` y, si es de campo, `aria-invalid="true"`: login (campos vacíos;
+   credenciales erróneas), alta de tienda (nombre vacío), `/productos/nuevo` (stock `abc`; SKU repetido), ajuste de
+   producto (físico por debajo del reservado), `/reservas` (cantidad `0`; stock insuficiente, con el disponible) y
+   confirmar o cancelar una reserva que ya no está pendiente.
+3. **Con JavaScript sigue igual**: las pruebas de Testing Library existentes, en verde y sin tocar sus aserciones.
+4. **El acceso no cambia**, en `next dev` y en `next start`: rutas del panel sin sesión → 307 a `/login`; `/login`
+   con sesión → 307 a `/`; con sesión → 200; `POST` sin cookies → 307 a `/login` sin cambios en la base; y **la
+   respuesta a una petición sin sesión no contiene ningún dato de una tienda**.
+5. **Ningún dato de un usuario se sirve a otro**: ninguna ruta con datos queda prerenderizada ni guardada entre
+   peticiones. Medido con la tabla de rutas del build (las de datos, dinámicas) y con **dos usuarios de dos tiendas**
+   alternando peticiones a `/`, `/productos`, `/reservas` y `/pedidos`: cada uno ve lo suyo (control positivo) y
+   nada del otro.
+6. **Tras «Salir»** (criterio 12 de T-06), el documento de `/login` no conserva nada de la sesión cerrada.
+7. **La clave de idempotencia sigue naciendo en el servidor en cada pintado**: dos `GET /reservas` seguidos traen
+   claves distintas; el reenvío del mismo formulario sigue apartando una sola vez. Registro del servidor sin
+   errores en `next dev` y en `next start`.
+8. **Prueba roja**: la medida del criterio 2 con la configuración actual (0 avisos) copiada antes de cambiar nada,
+   y una prueba en `tests/unit/` que fije la configuración nueva y falle con la de hoy.
+9. `npm run verify` → `LIMPIO`, tres veces seguidas.
+10. **Tras un aviso de error, el formulario conserva todo lo que el usuario había puesto**, también el producto
+    elegido en el selector de `/reservas` (hoy vuelve a «Elige un producto»; visto por el orquestador en Chrome al
+    cerrar T-07). Con JavaScript (prueba de Testing Library que falle hoy) y en el envío nativo (medido por HTTP:
+    la opción enviada sale marcada en el HTML de la respuesta).
+
+**Fuera de alcance**: mecanismos propios para llevar el aviso (por la URL, por una cookie), rediseñar los
+formularios, afinar la caché o el rendimiento.
+
+**Si desactivar `cacheComponents` rompe algo de los criterios 4 a 7** y no se arregla con lo que documenta la guía
+instalada, es un Bloqueo: Develop para y lo devuelve con la evidencia.
