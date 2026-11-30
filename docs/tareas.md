@@ -17,6 +17,7 @@
 | T-07 | **Reservas y pedidos**: reservar (cantidad entera y en rango validada antes del `rpc`; casos `null`, H1 de T-03b), confirmar, cancelar, liberar caducadas al consultar y lista de pedidos | R1, R2 | **no aprobada** tras 4 rondas (commit `b067f2f`): las pantallas y la capa de datos están medidas en verde (H1, H2 y los menores, cerrados en la ronda 2); quedan abiertos H3 (el aviso de error no llega al HTML sin JavaScript en `next start`; traspasado a T-08) y H4 (límite de 10 s agotado de forma intermitente en pruebas que atrasan el tiempo; en el caso medido, un parón de todo el equipo, no una petición lenta). **Decisión de la persona (30/11)**: se cierra así y, antes de entregar, 20 `verify` seguidos con el equipo en calma | [r1](revisiones/T-07-ronda-1.md) · [r2](revisiones/T-07-ronda-2.md) · [r3](revisiones/T-07-ronda-3.md) · [r4](revisiones/T-07-ronda-4.md) · todas RECHAZADO |
 | T-08 | **Avisos de validación también sin JavaScript**: en `next start`, el aviso de un error llega al HTML del envío nativo en login, productos y reservas (H3 de T-07; decisión de la persona del 30/11: arreglarlo aunque la entrega se retrase). Cambia la configuración de toda la app (`cacheComponents`) y vuelve a medir el acceso de T-05 y T-06. Incluye que el selector de producto no se vacíe tras un error | R4 | **aprobada** (ronda 2): 10 de 10 avisos en el HTML del envío nativo, rutas de datos dinámicas, dos tiendas sin filtraciones; cierra H3 de T-07. Un defecto visto después en el navegador → T-09 | [ronda 1 · RECHAZADO](revisiones/T-08-ronda-1.md) · [ronda 2 · APROBADO](revisiones/T-08-ronda-2.md) |
 | T-09 | **La lista de pendientes se pone al día tras un rechazo**: si la reserva ya no está pendiente (otra pestaña, caducada), además del aviso desaparece la fila y se actualiza el disponible, sin recargar (criterio 5 de T-07; visto por el orquestador en Chrome con dos pestañas). En la ronda 2 se añadió que un fallo de resultado desconocido al reservar conserva la clave de idempotencia (criterio 6) | R1, R2 | aprobada (ronda 3) | [r1](revisiones/T-09-ronda-1.md) · [r2](revisiones/T-09-ronda-2.md) · [r3](revisiones/T-09-ronda-3.md) |
+| T-10 | **Cada aviso dice de qué habla y no sobrevive a otra acción**: el aviso de una decisión rechazada nombra su reserva, se borra con la siguiente acción del usuario y se puede cerrar; el aviso de reservar tampoco se queda con un número caducado (observación del orquestador tras T-09; decisión de la persona del 30/11: arreglarlo antes del despliegue). Después se repite el sello | R1 | **aprobada** (ronda 4); en la ronda 2 el orquestador corrigió el destino del foco (no a un botón de acción) | [r1](revisiones/T-10-ronda-1.md) APROBADO · [r2](revisiones/T-10-ronda-2.md) RECHAZADO · [r3](revisiones/T-10-ronda-3.md) RECHAZADO · [r4](revisiones/T-10-ronda-4.md) APROBADO |
 | README | Límites conocidos de la plataforma (de T-03b): PostgREST responde con su propio texto cuando un valor no convierte al tipo del parámetro (`1.5`, `true`, uuid mal formado, enteros fuera de rango, NUL), PGRST202 si faltan o sobran claves, y coacciona `"5"` a 5. La app nunca lo provoca: valida antes en la Server Action. **De T-04**: el interbloqueo entre liberaciones simultáneas de reservas caducadas se evita por diseño (bloqueo de las reservas en orden de id); la prueba de estrés que lo vigila **no lo detecta de forma fiable** cuando se quita ese orden: entre 0 de 10 y 7 de 10 ejecuciones según la tanda (medidas de Develop y de Testing el 29/11, sin explicación para la diferencia). Con el orden puesto no ha fallado en ninguna medición | R5 | pendiente | — |
 
 ---
@@ -784,3 +785,151 @@ Lo pidió la persona al cerrar T-07 sin aprobar por H4 (el tiempo agotado interm
   no cambian el resultado. No es una prueba ni toca la base.
 - **Conclusión**: H4 no se ha reproducido en 20 tandas en calma, ni en las 9 de T-09 (Develop y Testing), dos de
   ellas con una instalación en marcha en el mismo disco. **La causa sigue sin demostrar.**
+- **Superado por T-10**: el sello se hizo sobre `72d1faf`; como T-10 toca el código, se repite sobre el commit final.
+
+---
+
+## T-10 · Cada aviso dice de qué habla y no sobrevive a otra acción
+
+**Objetivo**: que un aviso de error de la pantalla de reservas sea siempre verdad sobre lo que enseña la pantalla.
+Hoy el aviso de una decisión rechazada vive en el estado de toda la lista (`pending-reservations.tsx:16`), no dice a
+qué reserva se refiere y se queda hasta la siguiente decisión: el orquestador vio «La reserva ya no está pendiente»
+encima de una reserva distinta, recién llegada (T-09, recorrido en Chrome). El aviso del formulario de reservar
+(`reserve-form.tsx:62`) sigue el mismo patrón: «Disponibles ahora: 1» puede quedarse en pantalla después de que otra
+acción cambie ese número. Sirve a R1 (lo que se ve del stock es lo que hay). **Decisión de la persona (30/11)**:
+arreglarlo antes del despliegue; no se deja como límite.
+
+**Criterios de aceptación**:
+
+1. **El aviso de una decisión rechazada nombra su reserva**: producto y cantidad, por ejemplo «No se pudo
+   confirmar la reserva de Cafetera (2 uds): ya no está pendiente.» (el texto exacto es de Develop; tiene que decir
+   la acción, el producto, la cantidad y el motivo). El nombre y la cantidad los lee **el servidor** en la base, con
+   el cliente del usuario y RLS; **nunca** salen de un campo del formulario (un formulario fabricado no puede poner
+   texto en el aviso). Si la reserva no se puede leer (inexistente o de otra tienda), el aviso es genérico, sin
+   nombre, y **no distingue** «no existe» de «es de otra tienda» (R3: no se filtra nada de otra tienda).
+2. **Un aviso no sobrevive a otra acción del usuario en la pantalla**: tras una reserva aceptada o una decisión
+   aceptada o rechazada sobre otra reserva, el aviso anterior de la lista **y** el del formulario de reservar
+   desaparecen (cada acción enseña solo su propio resultado). Se mantiene lo de T-09: cuando la fila sale de la
+   lista **por el propio rechazo**, el aviso de ese rechazo sigue visible en la misma respuesta.
+3. **Se puede cerrar**: con JavaScript, el aviso de la lista tiene un botón «Cerrar» (nombre accesible, alcanzable
+   con el teclado y con foco visible) que lo quita sin llamar al servidor. Sin JavaScript no hace falta: cada envío
+   nativo devuelve una página nueva con solo el aviso de esa acción (medirlo).
+4. **No cambia nada de lo aprobado**: la política de la clave de idempotencia de T-09 (criterio 6: tras un fallo de
+   resultado desconocido el formulario reenvía la misma clave; tras un rechazo de la base, clave nueva), el refresco
+   de lista y selector tras un rechazo (T-09, criterios 1 y 2), los avisos en el envío nativo (T-08) y el
+   aislamiento entre tiendas. **Borrar el aviso del formulario no puede borrar la clave conservada** tras un fallo
+   de resultado desconocido: se comprueba expresamente.
+5. **Pruebas**: roja obligatoria para 1 y 2. Una prueba contra la base (`tests/db/`) con **dos usuarios de dos
+   tiendas**: el rechazo sobre una reserva de la otra tienda no enseña su producto. Medido además por HTTP con dos
+   sesiones del mismo usuario (como T-09), en los dos caminos (con JavaScript y envío nativo), con `next build` +
+   `next start` en el puerto **3300** (el 3200 es del orquestador).
+6. `npm run verify` → `LIMPIO`, tres veces seguidas.
+
+**Fuera de alcance**: tiempo real, sondeo periódico, avisos que caducan solos por tiempo, avisar de cambios de otro
+usuario. Lo que no sirva a estos criterios, a `docs/ideas.md`.
+
+**Ficheros previstos**: `src/app/(panel)/reservas/` (`actions.ts`, `pending-reservations.tsx`, `reserve-form.tsx`,
+y lo que haga falta para que los dos avisos sepan de la otra acción), `src/lib/data/reservations.ts`, sus pruebas
+en `tests/`.
+
+### Durante la ronda 1 de Develop (30/11) — bloqueo resuelto y una aclaración
+
+- **Bloqueo**: Develop no pudo arrancar `next start` en 3300 con las dos variables públicas del Supabase local
+  (leídas de `npx supabase status -o json` sin imprimirlas): el control de permisos lo denegó y Develop no buscó otra
+  vía. **La persona lo autoriza (30/11)** para `localhost` (3300 subagentes, 3200 orquestador), con las mismas
+  reglas: los valores no se imprimen ni se escriben en ningún fichero. Como son `NEXT_PUBLIC_*`, el `next build` de
+  la medición también se hace con ellas en el entorno.
+- **Aclaración del criterio 3** (del orquestador; faltaba en la definición): sin JavaScript, el botón «Cerrar» **no
+  puede quedar en la página sin hacer nada**. O no se ve hasta que la página tiene JavaScript, o funciona también
+  sin él. Un control que no responde es un defecto de usabilidad.
+
+### Tras la ronda 1 (30/11) — Testing aprueba; el orquestador pide una ronda 2
+
+- **Testing: APROBADO** ([informe](revisiones/T-10-ronda-1.md)), con dos menores: m1, falta una prueba para una
+  reserva **confirmada** de la otra tienda (sondeada: da el mismo «Reserva no encontrada» que una inexistente; el
+  comportamiento es correcto, solo falta fijarlo); m2, observación sobre el registro de errores de
+  `readReservationName`. Tres `npm run verify` en `LIMPIO` (48 ficheros, 437 pruebas, 18:55:10 → 19:00:29),
+  mutaciones detectadas y 24 comprobaciones por HTTP sin fallos, en los dos caminos, con dos sesiones y dos tiendas.
+  Comprobado por el orquestador: los dos envíos con la misma clave eran de 2 unidades y el reservado sube +2 en
+  total (R2 se cumple).
+- **Oráculo del orquestador**: `LIMPIO`, `Test Files 48 passed (48)`, `Tests 437 passed (437)` (19:15:55 →
+  19:17:36).
+- **Recorrido del orquestador en Chrome** (`next start` en `127.0.0.1:3200`, dos pestañas del mismo usuario,
+  19:18–19:22; usuario desechable de Supabase local). Criterio 1: reserva de 2 cancelada en B; en A, «Confirmar» →
+  «No se pudo confirmar la reserva de Martillo (2 uds): ya no está pendiente.», la fila sale y el selector pasa a
+  «disponible 10». Criterio 2, en los dos sentidos: con el aviso de la lista visible, una reserva rechazada por stock
+  deja solo «No hay stock suficiente. Disponibles ahora: 10»; con ese aviso visible, una reserva aceptada lo quita, y
+  una decisión aceptada también (0 avisos). Criterio 3: «Cerrar» se alcanza con Tab desde «Reservar», con
+  `:focus-visible` y contorno sólido, y Enter quita el aviso (0 avisos). Registro del servidor: 0 errores.
+- **Por qué no se cierra aquí**: tras pulsar «Cerrar» con el teclado, el botón desaparece y **el foco cae en
+  `<body>`** (medido: `document.activeElement` = `BODY`). Quien navega con teclado o lector de pantalla pierde su
+  sitio y vuelve al principio de la página. No es un fallo de Testing ni de Develop: el criterio 3 pedía «alcanzable
+  con el teclado» y **no decía adónde va el foco al cerrar**. Es un hueco de la definición, del orquestador.
+- **Criterio 7 (nuevo)**: al cerrar el aviso de la lista, el foco pasa a un sitio estable y con sentido (el
+  encabezado «Pendientes», o el primer control de la lista si lo hay), nunca a `<body>`. Prueba roja obligatoria.
+- **Corrección del criterio 7 antes de pasar la ronda 2 a Testing** (del orquestador): la entrega llevó el foco al
+  primer botón «Confirmar», lo que la redacción permitía («o el primer control de la lista»). Es un riesgo: quien
+  cierra con Enter y vuelve a pulsar Enter **confirma una reserva sin querer**, y confirmar no se deshace. El
+  criterio queda así: el foco pasa **siempre al encabezado «Pendientes»** (no interactivo, `tabIndex={-1}`), haya o
+  no reservas, **nunca a un botón de acción**, y el destino del foco **se ve** (sin quitarle el contorno). Error de
+  definición del orquestador, no de Develop.
+- **m1 entra en la ronda 2**: prueba en `tests/db/` del rechazo sobre una reserva **confirmada** de la otra tienda
+  (mensaje genérico, sin su producto). m2 se queda como observación.
+
+### Tras la ronda 2 (30/11) — RECHAZADO
+
+- **Testing: RECHAZADO** ([informe](revisiones/T-10-ronda-2.md)) por un hallazgo de gravedad M, **H1 (TST-01)**: la
+  prueba del foco reproduce el encabezado «Pendientes» en su propio componente y no usa el de `page.tsx`. Quitar
+  `tabIndex={-1}` del `<h2>` real o cambiar su `id` deja las pruebas en verde, y en el navegador el foco volvería a
+  `<body>`. El orquestador lo acepta tal cual.
+- **Lo demás, medido por Testing**: m1 cerrado (la prueba nueva falla con su mutación); tres `npm run verify` en
+  `LIMPIO` (48 ficheros, 440 pruebas, 19:41:24 → 19:46:31); las 24 comprobaciones HTTP de la ronda 1, sin fallos, con
+  el servidor solo en `127.0.0.1`.
+- **Ronda 3**: que la prueba use el encabezado real (por ejemplo, un componente «Pendientes» que importen `page.tsx`
+  y la prueba) y falle con las dos mutaciones de Testing (sin `tabIndex`; otro `id`). Roja obligatoria.
+
+### Tras la ronda 3 (30/11) — RECHAZADO; decisión del orquestador para la ronda 4 (la última)
+
+- **Testing: RECHAZADO** ([informe](revisiones/T-10-ronda-3.md)) por **H2 (TST-01, M)**, residuo de H1: las pruebas
+  ya usan el componente real `TituloPendientes`, pero nada comprueba que `page.tsx` lo pinte (Q6, un `<h2>` escrito a
+  mano; Q7, sin encabezado: 8 de 8 en verde, y con Q7 el foco cae en `<body>`). **m1 (UX-01)**: `page.tsx` sigue con
+  `aria-labelledby="pendientes"` escrito a mano; si cambia el id del componente, la sección se queda sin nombre
+  accesible. Lo demás, medido por Testing: 24 de 24 comprobaciones HTTP sin fallos, tres `LIMPIO` (440 pruebas,
+  19:56:42 → 20:01:35).
+- **Diagnóstico del orquestador**: el hallazgo es legítimo, pero no se cierra añadiendo una prueba más, sino con la
+  causa: **el encabezado vive en `page.tsx` y quien le pone el foco vive en `pending-reservations.tsx`**. Dos
+  ficheros comparten un contrato (el id y el `tabIndex`) que ninguna prueba ve entera. Prioridad 2 de `CLAUDE.md`:
+  se simplifica la estructura, no se añaden capas de pruebas.
+- **Ronda 4 (criterio 7, forma final)**: la sección «Pendientes» **completa** (`<section aria-labelledby>`, el
+  encabezado con `tabIndex={-1}`, el aviso, la lista y su caso de error de lectura) es **un solo componente**, dueño
+  de su id, de su encabezado y del foco. `page.tsx` solo le pasa datos y no escribe ningún id, encabezado ni
+  `aria-labelledby` de esa sección. Las pruebas renderizan ese componente tal cual y fallan si el foco no acaba en
+  su encabezado, si la sección pierde su nombre accesible o si desaparece el encabezado (Q3, Q4, Q6 y Q7 de Testing,
+  adaptadas al componente). **Lo que queda fuera, a propósito**: una prueba unitaria de `page.tsx` (es un Server
+  Component que lee la base). Que la página pinte la sección lo cubren la medición por HTTP (el HTML servido trae la
+  sección con su encabezado y `tabindex="-1"`) y el recorrido del orquestador en Chrome. Si la ronda 4 sale
+  RECHAZADO, se escala a la persona (`CLAUDE.md`, «Límite»).
+
+### Tras la ronda 4 (30/11) — APROBADO
+
+- **Testing: APROBADO** ([informe](revisiones/T-10-ronda-4.md)), sin hallazgos B ni M y sin menores nuevos (m2 de
+  la ronda 1 sigue como observación). H2 y m1 de la ronda 3, cerrados por la causa: la sección «Pendientes» es un
+  solo componente (`seccion-pendientes.tsx`). Mutaciones Q3, Q4, Q6, Q7, Q9, Q10 y Q11 detectadas por las pruebas
+  unitarias; **Q12** (`page.tsx` no usa la sección) no la ve ninguna prueba unitaria, como se decidió, pero sí la
+  medición HTTP contra un build mutado (`TOTAL 3 comprobaciones, 3 fallos`). Regresión de las rondas 1 a 3: 24 de 24
+  comprobaciones HTTP sin fallos, en los dos caminos. Tres `npm run verify` en `LIMPIO` (48 ficheros, 443 pruebas,
+  hasta las 20:20:26).
+- **Oráculo del orquestador**: `LIMPIO`, `Test Files 48 passed (48)`, `Tests 443 passed (443)` (20:27:02 →
+  20:28:51).
+- **Recorrido del orquestador en Chrome** (`next start` en `127.0.0.1:3200`, dos pestañas del mismo usuario,
+  20:30–20:36). Con la lista vacía: rechazo → «No se pudo confirmar la reserva de Martillo (2 uds): ya no está
+  pendiente.»; Tab desde «Reservar» llega a «Cerrar»; Enter → foco en `H2#pendientes`, `:focus-visible` verdadero,
+  contorno sólido, 0 avisos. **Con reservas en la lista** (dos reservas, la de 1 ud cancelada en B y confirmada en
+  A): aviso con «(1 uds)», la fila de 3 uds sigue; Enter en «Cerrar» → foco en el encabezado; **un segundo Enter no
+  hace nada** (la reserva de 3 uds sigue pendiente, 0 avisos). Registro del servidor: 0 errores. Servidor parado
+  por PID.
+- **Observación del orquestador, sin tarea todavía**: el texto dice «1 uds» (en el aviso de T-10 y, desde T-07, en
+  las listas de pendientes y de pedidos). Se pregunta a la persona si se corrige antes del sello.
+
+**Después de aprobarla**: el orquestador recorre la pantalla en Chrome con dos pestañas, quita del README el
+límite «el aviso se queda hasta la siguiente decisión» y repite el sello de 20 `verify` sobre el commit final.

@@ -225,9 +225,11 @@ describe("confirmar, cancelar y caducar (T-07 · criterios 4 y 5)", () => {
     const reservationId = await reserve(alice, productId, 4);
     await backdateReservations([reservationId]);
 
+    // T-10 (criterion 1): the notice now names the reservation. Only the expectation of the message changed (the
+    // refusal and the unchanged stock are still checked below).
     expect(await confirmReservationFromForm(alice.client, reservationId)).toEqual({
       ok: false,
-      message: "La reserva ha caducado",
+      message: "No se pudo confirmar la reserva de Producto LAT-1 (4 uds): ha caducado.",
     });
     expect(await stockOf(alice, productId)).toEqual({ stock_on_hand: 10, stock_reserved: 4 });
   });

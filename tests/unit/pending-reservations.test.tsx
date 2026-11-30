@@ -13,12 +13,12 @@ const ROW: PendingRow = { id: "3c9d1e2f-4a5b-4c6d-8e7f-9a0b1c2d3e4f", productNam
 describe("lista de reservas pendientes (T-08 · criterio 2)", () => {
   it("keeps the refusal visible when the reservation leaves the list", async () => {
     const action = vi.fn<FormAction>(async () => ({ message: "La reserva ya no está pendiente" }));
-    const { rerender } = render(<PendingReservations rows={[ROW]} action={action} />);
+    const { rerender } = render(<PendingReservations rows={[ROW]} action={action} enfocarEncabezado={() => {}} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Confirmar la reserva de Martillo" }));
     expect(await screen.findByText("La reserva ya no está pendiente")).toBeTruthy();
 
-    rerender(<PendingReservations rows={[]} action={action} />);
+    rerender(<PendingReservations rows={[]} action={action} enfocarEncabezado={() => {}} />);
 
     expect(screen.getByText("La reserva ya no está pendiente").getAttribute("role")).toBe("alert");
     expect(screen.getByText("No hay reservas pendientes.")).toBeTruthy();
@@ -26,7 +26,7 @@ describe("lista de reservas pendientes (T-08 · criterio 2)", () => {
 
   it("sends the id of its row and the decision of the button that was pressed", async () => {
     const action = vi.fn<FormAction>(async () => ({}));
-    render(<PendingReservations rows={[ROW]} action={action} />);
+    render(<PendingReservations rows={[ROW]} action={action} enfocarEncabezado={() => {}} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Cancelar la reserva de Martillo" }));
 

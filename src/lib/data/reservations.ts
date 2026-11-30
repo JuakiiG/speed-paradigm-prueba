@@ -1,5 +1,6 @@
 import "server-only";
 import { SIGN_IN_REQUIRED_MESSAGE, translateDataError } from "../domain/data-errors";
+import { type Decision, type NamedReservation, isNamedRefusal, namedRefusalMessage } from "../domain/decision-refusal";
 import type { FormOutcome } from "../domain/form-state";
 import { isReservationId, validateReservationInput, type ReservationValues } from "../domain/reservation-input";
 import type { Result } from "../domain/result";
@@ -124,7 +125,7 @@ export async function confirmReservationFromForm(client: AppSupabaseClient, rese
   }
   const { error } = await client.rpc("confirm_reservation", { p_reservation_id: reservationId });
   if (error) {
-    return failure(error, "other");
+    return refusedDecision(client, "confirm", reservationId, error);
   }
   return { ok: true, value: null };
 }
@@ -138,9 +139,49 @@ export async function cancelReservationFromForm(client: AppSupabaseClient, reser
   }
   const { error } = await client.rpc("cancel_reservation", { p_reservation_id: reservationId });
   if (error) {
-    return failure(error, "other");
+    return refusedDecision(client, "cancel", reservationId, error);
   }
   return { ok: true, value: null };
+}
+
+// A refused decision names its reservation when the code says it was there and is not pending any more (T-10). The
+// name and the quantity are read with the caller's own client, so another shop's reservation reads as nothing and the
+// generic message of the code is shown, the same for a reservation that does not exist.
+async function refusedDecision(
+  client: AppSupabaseClient,
+  decision: Decision,
+  reservationId: string,
+  error: { code?: string | null },
+): Promise<Result<null>> {
+  if (isNamedRefusal(error.code)) {
+    const reservation = await readReservationName(client, reservationId);
+    const message = reservation ? namedRefusalMessage(decision, error.code, reservation) : null;
+    if (message) {
+      return refuse(message);
+    }
+  }
+  return failure(error, "other");
+}
+
+async function readReservationName(client: AppSupabaseClient, reservationId: string): Promise<NamedReservation | null> {
+  const { data, error } = await client
+    .from("reservations")
+    .select("product_id, quantity")
+    .eq("id", reservationId)
+    .maybeSingle();
+  if (error) {
+    console.error("[datos] no se pudo leer la reserva para el aviso, código:", error.code ?? "sin código");
+    return null;
+  }
+  if (!data) {
+    return null;
+  }
+  const product = await getProduct(client, data.product_id);
+  // A product that cannot be read leaves the notice generic: the reservation name is never guessed.
+  if (!product.ok || !product.value) {
+    return null;
+  }
+  return { productName: product.value.name, quantity: data.quantity };
 }
 
 // RS003 says there is not enough stock; the message also says how much is available now (criterion 3).

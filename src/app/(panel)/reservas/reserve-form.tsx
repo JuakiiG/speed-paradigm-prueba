@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import type { FormAction } from "../../../lib/domain/form-state";
 import { Field } from "../productos/product-form";
+import { useOrigenDelAviso } from "./avisos-de-reservas";
 
 export type ReserveOption = { id: string; label: string };
 
@@ -20,11 +21,14 @@ export function ReserveForm({
   idempotencyKey: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
+  // Its notices hide while another action of the screen ran last (T-10); the state, and so the key, stays.
+  const { visible, marcarComoActivo } = useOrigenDelAviso("reserva");
   const values = state.values ?? {};
-  const errors = state.fieldErrors ?? {};
+  const errors = visible ? (state.fieldErrors ?? {}) : {};
+  const message = visible ? state.message : undefined;
 
   return (
-    <form action={formAction} noValidate className="flex flex-col gap-4">
+    <form action={formAction} onSubmit={marcarComoActivo} noValidate className="flex flex-col gap-4">
       <input type="hidden" name="idempotencyKey" value={values.idempotencyKey || idempotencyKey} />
 
       <div className="flex flex-col gap-1">
@@ -59,9 +63,9 @@ export function ReserveForm({
 
       <Field name="quantity" label="Cantidad" inputMode="numeric" defaultValue={values.quantity} error={errors.quantity} />
 
-      {state.message ? (
+      {message ? (
         <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
-          {state.message}
+          {message}
         </p>
       ) : null}
 

@@ -4,11 +4,11 @@ import { resolvePanelAccess } from "../../../lib/data/access";
 import { listProducts, type ProductDto } from "../../../lib/data/products";
 import { listPendingReservations, type PendingReservationDto } from "../../../lib/data/reservations";
 import type { Result } from "../../../lib/domain/result";
-import { formatMadridDateTime } from "../../../lib/domain/reservation-format";
 import { availableStock } from "../../../lib/domain/stock";
 import { createReadOnlySupabaseClient } from "../../../lib/supabase/server";
 import { decideReservationAction, reserveStockAction } from "./actions";
-import { PendingReservations, type PendingRow } from "./pending-reservations";
+import { AvisosDeReservas } from "./avisos-de-reservas";
+import { SeccionPendientes } from "./seccion-pendientes";
 import { ReserveForm, type ReserveOption } from "./reserve-form";
 
 // Decides the access before it reads anything (same pattern as the panel). Reading the pending list first also
@@ -35,19 +35,16 @@ export default async function ReservasPage() {
     <section className="flex flex-col gap-8">
       <h1 className="text-2xl font-semibold">Reservas</h1>
 
-      <section aria-labelledby="nueva-reserva" className="flex max-w-md flex-col gap-3">
-        <h2 id="nueva-reserva" className="text-lg font-semibold">
-          Nueva reserva
-        </h2>
-        <NewReservation products={products} idempotencyKey={idempotencyKey} />
-      </section>
+      <AvisosDeReservas>
+        <section aria-labelledby="nueva-reserva" className="flex max-w-md flex-col gap-3">
+          <h2 id="nueva-reserva" className="text-lg font-semibold">
+            Nueva reserva
+          </h2>
+          <NewReservation products={products} idempotencyKey={idempotencyKey} />
+        </section>
 
-      <section aria-labelledby="pendientes" className="flex flex-col gap-3">
-        <h2 id="pendientes" className="text-lg font-semibold">
-          Pendientes
-        </h2>
-        <PendingList result={pending} />
-      </section>
+        <SeccionPendientes result={pending} action={decideReservationAction} />
+      </AvisosDeReservas>
     </section>
   );
 }
@@ -71,17 +68,4 @@ function NewReservation({ products, idempotencyKey }: { products: Result<Product
     label: `${product.name} (${product.sku}) · disponible ${availableStock(product.stockOnHand, product.stockReserved)}`,
   }));
   return <ReserveForm action={reserveStockAction} options={options} idempotencyKey={idempotencyKey} />;
-}
-
-function PendingList({ result }: { result: Result<PendingReservationDto[]> }) {
-  if (!result.ok) {
-    return <p role="alert">{result.message}</p>;
-  }
-  const rows: PendingRow[] = result.value.map((reservation) => ({
-    id: reservation.id,
-    productName: reservation.productName,
-    quantity: reservation.quantity,
-    expiresLabel: formatMadridDateTime(reservation.expiresAt),
-  }));
-  return <PendingReservations rows={rows} action={decideReservationAction} />;
 }

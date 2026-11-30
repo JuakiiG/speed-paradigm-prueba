@@ -128,8 +128,6 @@ aprobó la ronda 3.
   resultado desconocido, pero si el usuario **recarga la página** después de ese fallo recibe una clave nueva. El
   fallo de resultado desconocido se ha probado sustituyendo la respuesta de la base en una prueba, no con un corte
   de red real.
-- **Un aviso puede quedarse en pantalla más de la cuenta**: el de una decisión rechazada sigue visible hasta la
-  siguiente decisión o hasta recargar, aunque la lista cambie entre medias.
 - **Dos hallazgos menores de Testing sin tarea** (T-09, ronda 3): si un error con el código ausente (no vacío, que
   es el caso real y sí está cubierto) se tratase como rechazo, ninguna prueba lo detectaría; y dos códigos de
   rechazo que la validación de la app impide alcanzar no tienen prueba propia. Están en
