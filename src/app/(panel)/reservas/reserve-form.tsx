@@ -29,7 +29,11 @@ export function ReserveForm({
         <label htmlFor="productId" className="text-sm font-medium">
           Producto
         </label>
+        {/* After a refused reservation React resets the form, and a select is then reset to the option it was
+            mounted with: React does not update a select's default selection when defaultValue changes. A new key
+            mounts the select again with the product that the server sent back. */}
         <select
+          key={values.productId ?? ""}
           id="productId"
           name="productId"
           defaultValue={values.productId ?? ""}

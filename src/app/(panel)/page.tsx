@@ -9,9 +9,8 @@ import { createReadOnlySupabaseClient } from "../../lib/supabase/server";
 import { createShopAction } from "./actions";
 import { CreateShopForm } from "./create-shop-form";
 
-// Blocks on the server: the page resolves the access state before it reads any data. The router renders
-// a page in parallel with its layout, so the layout check alone does not stop the page's content from streaming.
-export const instant = false;
+// The page resolves the access state before it reads any data. The router renders a page in parallel with its
+// layout, so the layout check alone does not stop the page's own content from rendering.
 
 export default async function PanelPage() {
   const client = await createReadOnlySupabaseClient();

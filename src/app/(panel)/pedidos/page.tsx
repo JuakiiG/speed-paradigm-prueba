@@ -6,8 +6,6 @@ import { formatMadridDateTime } from "../../../lib/domain/reservation-format";
 import { createReadOnlySupabaseClient } from "../../../lib/supabase/server";
 
 // Decides the access before it reads the orders (same pattern as the panel).
-export const instant = false;
-
 export default async function PedidosPage() {
   const client = await createReadOnlySupabaseClient();
   const access = await resolvePanelAccess(client);

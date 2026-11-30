@@ -14,8 +14,9 @@
 | T-04 | Confirmar (pedido), cancelar y caducar reservas | R1 | **no aprobada** tras 4 rondas (commit `4092880`): H1–H4 y la mitad de H5 cerrados; queda abierta la fiabilidad de la prueba de liberaciones simultáneas (H5 parte 1 y H6). **Decisión de la persona (29/11)**: no se abre una ronda 5; la prueba vuelve a la versión de la ronda 3 (la más sensible de las medidas) y el límite va al README | [r1](revisiones/T-04-ronda-1.md) · [r2](revisiones/T-04-ronda-2.md) · [r3](revisiones/T-04-ronda-3.md) · [r4](revisiones/T-04-ronda-4.md) · todas RECHAZADO |
 | T-05 | **Acceso y tienda**: login, alta de tienda, salir, rutas protegidas, cliente tipado con `Database` (H2 de T-03b) y traducción de errores de la base (SKU duplicado, R2-4 de T-02; 42501 sin sesión → «inicia sesión»). La T-05 original se parte en T-05, T-06 y T-07 (ver «Reparto de la capa de la app») | R3, R4 | **aprobada** (ronda 3), con un menor → T-06 (H5: retirar `src/app/login/loading.tsx`, que cambia la redirección real de `/login` con sesión por una dentro de la respuesta) | [ronda 1 · RECHAZADO](revisiones/T-05-ronda-1.md) · [ronda 2 · RECHAZADO](revisiones/T-05-ronda-2.md) · [ronda 3 · APROBADO](revisiones/T-05-ronda-3.md) |
 | T-06 | **Productos y stock bajo**: listado con disponible, alta, ajuste y aviso de stock bajo; navegación común del panel y el menor H5 de T-05 | R3 | **aprobada** (ronda 3), con 4 observaciones menores → repaso final (teclado, foco y «Cargando…» sin probar en navegador; `POST` sin sesión redirigido con 307) | [ronda 1 · RECHAZADO](revisiones/T-06-ronda-1.md) · [ronda 2 · RECHAZADO](revisiones/T-06-ronda-2.md) · [ronda 3 · APROBADO](revisiones/T-06-ronda-3.md) |
-| T-07 | **Reservas y pedidos**: reservar (cantidad entera y en rango validada antes del `rpc`; casos `null`, H1 de T-03b), confirmar, cancelar, liberar caducadas al consultar y lista de pedidos | R1, R2 | **no aprobada** tras 4 rondas: las pantallas y la capa de datos están medidas en verde (H1, H2 y los menores, cerrados en la ronda 2); quedan abiertos H3 (el aviso de error no llega al HTML sin JavaScript en `next start`; traspasado a T-08) y H4 (límite de 10 s agotado de forma intermitente en pruebas que atrasan el tiempo; en el caso medido, un parón de todo el equipo, no una petición lenta). **Decisión de la persona (30/11)**: se cierra así y, antes de entregar, 20 `verify` seguidos con el equipo en calma | [r1](revisiones/T-07-ronda-1.md) · [r2](revisiones/T-07-ronda-2.md) · [r3](revisiones/T-07-ronda-3.md) · [r4](revisiones/T-07-ronda-4.md) · todas RECHAZADO |
-| T-08 | **Avisos de validación también sin JavaScript**: en `next start`, el aviso de un error llega al HTML del envío nativo en login, productos y reservas (H3 de T-07; decisión de la persona del 30/11: arreglarlo aunque la entrega se retrase). Cambia la configuración de toda la app (`cacheComponents`) y vuelve a medir el acceso de T-05 y T-06 | R4 | pendiente (después de T-07) | — |
+| T-07 | **Reservas y pedidos**: reservar (cantidad entera y en rango validada antes del `rpc`; casos `null`, H1 de T-03b), confirmar, cancelar, liberar caducadas al consultar y lista de pedidos | R1, R2 | **no aprobada** tras 4 rondas (commit `b067f2f`): las pantallas y la capa de datos están medidas en verde (H1, H2 y los menores, cerrados en la ronda 2); quedan abiertos H3 (el aviso de error no llega al HTML sin JavaScript en `next start`; traspasado a T-08) y H4 (límite de 10 s agotado de forma intermitente en pruebas que atrasan el tiempo; en el caso medido, un parón de todo el equipo, no una petición lenta). **Decisión de la persona (30/11)**: se cierra así y, antes de entregar, 20 `verify` seguidos con el equipo en calma | [r1](revisiones/T-07-ronda-1.md) · [r2](revisiones/T-07-ronda-2.md) · [r3](revisiones/T-07-ronda-3.md) · [r4](revisiones/T-07-ronda-4.md) · todas RECHAZADO |
+| T-08 | **Avisos de validación también sin JavaScript**: en `next start`, el aviso de un error llega al HTML del envío nativo en login, productos y reservas (H3 de T-07; decisión de la persona del 30/11: arreglarlo aunque la entrega se retrase). Cambia la configuración de toda la app (`cacheComponents`) y vuelve a medir el acceso de T-05 y T-06. Incluye que el selector de producto no se vacíe tras un error | R4 | **aprobada** (ronda 2): 10 de 10 avisos en el HTML del envío nativo, rutas de datos dinámicas, dos tiendas sin filtraciones; cierra H3 de T-07. Un defecto visto después en el navegador → T-09 | [ronda 1 · RECHAZADO](revisiones/T-08-ronda-1.md) · [ronda 2 · APROBADO](revisiones/T-08-ronda-2.md) |
+| T-09 | **La lista de pendientes se pone al día tras un rechazo**: si la reserva ya no está pendiente (otra pestaña, caducada), además del aviso desaparece la fila y se actualiza el disponible, sin recargar (criterio 5 de T-07; visto por el orquestador en Chrome con dos pestañas) | R1 | pendiente | — |
 | README | Límites conocidos de la plataforma (de T-03b): PostgREST responde con su propio texto cuando un valor no convierte al tipo del parámetro (`1.5`, `true`, uuid mal formado, enteros fuera de rango, NUL), PGRST202 si faltan o sobran claves, y coacciona `"5"` a 5. La app nunca lo provoca: valida antes en la Server Action. **De T-04**: el interbloqueo entre liberaciones simultáneas de reservas caducadas se evita por diseño (bloqueo de las reservas en orden de id); la prueba de estrés que lo vigila **no lo detecta de forma fiable** cuando se quita ese orden: entre 0 de 10 y 7 de 10 ejecuciones según la tanda (medidas de Develop y de Testing el 29/11, sin explicación para la diferencia). Con el orden puesto no ha fallado en ninguna medición | R5 | pendiente | — |
 
 ---
@@ -618,3 +619,71 @@ formularios, afinar la caché o el rendimiento.
 
 **Si desactivar `cacheComponents` rompe algo de los criterios 4 a 7** y no se arregla con lo que documenta la guía
 instalada, es un Bloqueo: Develop para y lo devuelve con la evidencia.
+
+**Tras la ronda 1** ([informe](revisiones/T-08-ronda-1.md), RECHAZADO: H1, mayor; 30/11):
+
+- Develop quitó Cache Components (`cacheComponents: false`, sin `partialPrefetching`, sin `instant` en las 8
+  páginas y layouts, sin `connection()`), rehízo confirmar y cancelar como una sola acción con el estado en la
+  lista (`PendingReservations`) y arregló el selector que se vaciaba (React reinicia el formulario tras la acción
+  y no restaura un `<select>`; se remonta con una `key`).
+- Testing lo midió sin hallazgos de seguridad: 10 de 10 avisos en el HTML del envío nativo con `next start` (con
+  el código anterior, 0 de 5), todas las rutas de datos dinámicas, acceso en los dos modos, dos tiendas (16 de 16
+  respuestas sin datos ajenos), `cache-control: private, no-store` en las respuestas con datos, y la acción nueva
+  sin romper (id de otra tienda, inexistente, mal formado, decisión desconocida, sin sesión). **H1**: la acción
+  nueva no tenía prueba; al intercambiar confirmar y cancelar seguían pasando las 263 pruebas unitarias.
+- **Incidente de la revisión, contado tal cual**: un `npm ci` de Testing en un worktree temporal vació el
+  `node_modules` del árbol principal (el worktree lo enlazaba) y lo restauró con otro `npm ci`. Medido por el
+  orquestador: mismas versiones (next 16.4.6, react 19.3.0, vitest 5.1.2, CLI de Supabase 3.4.0) y `package.json`
+  y `package-lock.json` sin cambios. Regla para las rondas siguientes: nunca `npm ci` donde se enlace el
+  `node_modules` principal, y quitar el enlace antes de borrar el worktree.
+
+**Tras la ronda 2** ([informe](revisiones/T-08-ronda-2.md), **APROBADO**, sin hallazgos bloqueantes ni mayores; 30/11):
+
+- **H1 cerrado**: `tests/unit/envoltorios-reservas.test.ts` (9 pruebas). Con confirmar y cancelar intercambiados
+  fallan 3; Testing añadió cinco mutaciones más y las seis quedan detectadas. Sin cambios en el código de la app.
+- `npm run verify` → `LIMPIO`, 44 ficheros, 411 pruebas: tres veces Develop, tres veces Testing (con la sonda,
+  sin ningún tiempo agotado) y una el orquestador después del informe (14:05–14:07), con la tabla de rutas de su
+  build: todas dinámicas menos `/_not-found`.
+- **Recorrido del orquestador en Chrome** contra `next build` + `next start` (puerto 3200), con el árbol quieto:
+  sin sesión, las cuatro rutas del panel → 307 a `/login`; contraseña errónea → «Correo o contraseña incorrectos»,
+  con el correo conservado y el foco en la contraseña; alta de tienda; alta de producto con stock `abc` → aviso
+  en el campo y los cinco valores conservados; reserva de 9 con stock 5 → «No hay stock suficiente. Disponibles
+  ahora: 5», y **el selector conserva el producto** (criterio 10), la cantidad y la clave; reserva válida →
+  Pendientes, clave nueva; confirmar → `/pedidos`; `/productos` → físico 3, reservado 0, disponible 3; «Salir» →
+  `/login` sin ningún dato de la tienda en el documento, y el botón atrás se queda en `/login`. Tras entrar ya no
+  queda el formulario de login oculto en el documento (con Cache Components quedaba). Registro: 0 errores.
+- **Observaciones menores de Testing, sin tarea**: O1, cuatro errores «Invalid Server Actions request» causados
+  por sus propias peticiones fabricadas; O2, en el envío nativo la clave de idempotencia cambia tras un error (no
+  contradice ningún criterio: la petición rechazada no guarda nada).
+- **Defecto visto por el orquestador en el navegador, con dos pestañas** (pasa a T-09): si una reserva deja de
+  estar pendiente en otra pestaña y aquí se pulsa Confirmar, el aviso «La reserva ya no está pendiente» aparece,
+  pero **la fila sigue en la lista con sus botones y el selector sigue enseñando el disponible viejo** hasta que se
+  recarga la página. La acción no vuelve a pedir los datos cuando la base rechaza la decisión. Es el criterio 5 de
+  T-07 («la pantalla refleja el estado nuevo sin recargar a mano») en un caso que nadie había medido.
+- **No probado**: sin JavaScript en un navegador real (medido por HTTP), refresco real del token, Vercel.
+
+---
+
+## T-09 · La lista de pendientes se pone al día tras un rechazo
+
+**Objetivo**: que, cuando la base rechaza confirmar o cancelar porque la reserva ya no está pendiente, la pantalla
+enseñe el aviso **y** el estado real, sin recargar a mano. Completa el criterio 5 de T-07. Sirve a R1 (lo que se ve
+del stock es lo que hay).
+
+**Criterios de aceptación**:
+
+1. Tras un rechazo de confirmar o cancelar (reserva cancelada o confirmada en otra sesión, caducada o inexistente),
+   la lista de pendientes y el disponible del selector quedan al día en la misma respuesta: la fila que ya no está
+   pendiente desaparece y **el aviso sigue visible**. Con JavaScript y en el envío nativo.
+2. Tras un rechazo por stock insuficiente al reservar, el disponible que enseña el selector coincide con el del
+   aviso.
+3. Una decisión desconocida sigue sin tocar nada.
+4. Pruebas: la del envoltorio que hoy afirma que un rechazo no revalida se corrige **con su motivo** (afirmaba el
+   defecto) y falla con el código de hoy; la de la lista sigue comprobando que el aviso no se pierde cuando la
+   fila se va. Medido además por HTTP con **dos sesiones del mismo usuario** (dos juegos de cookies), que es
+   como se vio en el navegador.
+5. `npm run verify` → `LIMPIO`, tres veces seguidas.
+
+**Prueba roja**: obligatoria.
+
+**Fuera de alcance**: tiempo real, sondeo periódico, avisar de que otro usuario ha cambiado algo.

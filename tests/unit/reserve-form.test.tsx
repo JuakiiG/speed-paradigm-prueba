@@ -52,6 +52,30 @@ describe("ReserveForm (T-07 · criterios 2 y 8, UX-01)", () => {
     expect(container.querySelector('input[name="idempotencyKey"]')?.getAttribute("value")).toBe("clave-1");
   });
 
+  // T-08 criterion 10: after a refused reservation the chosen product stays selected (React resets the form after an
+  // action; a select only gets its reset value from its mount, see the reservas form).
+  it("keeps the chosen product after a refused reservation", async () => {
+    const chosen = OPTIONS[0];
+    if (!chosen) throw new Error("el fixture necesita al menos un producto");
+    const action = vi.fn<FormAction>(async () => ({
+      message: "No hay stock suficiente. Disponibles ahora: 10",
+      values: { productId: chosen.id, quantity: "11" },
+    }));
+    render(<ReserveForm action={action} options={OPTIONS} idempotencyKey="clave-1" />);
+    const product = screen.getByLabelText("Producto");
+    const quantity = screen.getByLabelText("Cantidad");
+    if (!(product instanceof HTMLSelectElement) || !(quantity instanceof HTMLInputElement)) {
+      throw new Error("Producto debe ser un select y Cantidad un input");
+    }
+
+    fireEvent.change(product, { target: { value: chosen.id } });
+    fireEvent.click(screen.getByRole("button", { name: "Reservar" }));
+
+    expect(await screen.findByText("No hay stock suficiente. Disponibles ahora: 10")).toBeTruthy();
+    expect(product.value).toBe(chosen.id);
+    expect(quantity.value).toBe("11");
+  });
+
   it("keeps the same key after a refused reservation", async () => {
     const action = vi.fn(async () => ({ message: "No hay stock suficiente. Disponibles ahora: 8" }));
     const { container } = render(<ReserveForm action={action} options={OPTIONS} idempotencyKey="clave-1" />);

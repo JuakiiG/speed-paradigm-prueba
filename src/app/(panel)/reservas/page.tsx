@@ -7,14 +7,12 @@ import type { Result } from "../../../lib/domain/result";
 import { formatMadridDateTime } from "../../../lib/domain/reservation-format";
 import { availableStock } from "../../../lib/domain/stock";
 import { createReadOnlySupabaseClient } from "../../../lib/supabase/server";
-import { cancelReservationAction, confirmReservationAction, reserveStockAction } from "./actions";
-import { DecisionForm } from "./decision-form";
+import { decideReservationAction, reserveStockAction } from "./actions";
+import { PendingReservations, type PendingRow } from "./pending-reservations";
 import { ReserveForm, type ReserveOption } from "./reserve-form";
 
 // Decides the access before it reads anything (same pattern as the panel). Reading the pending list first also
 // releases the expired reservations, so the product list below shows the stock they gave back.
-export const instant = false;
-
 export default async function ReservasPage() {
   const client = await createReadOnlySupabaseClient();
   const access = await resolvePanelAccess(client);
@@ -30,7 +28,7 @@ export default async function ReservasPage() {
 
   const pending = await listPendingReservations(client);
   const products = await listProducts(client);
-  // Made after the request has started (createReadOnlySupabaseClient awaits connection()), so it is new on every visit.
+  // The page reads the request cookies, so it renders for every visit and this key is new on each render.
   const idempotencyKey = crypto.randomUUID();
 
   return (
@@ -79,34 +77,11 @@ function PendingList({ result }: { result: Result<PendingReservationDto[]> }) {
   if (!result.ok) {
     return <p role="alert">{result.message}</p>;
   }
-  if (result.value.length === 0) {
-    return <p className="text-zinc-600 dark:text-zinc-400">No hay reservas pendientes.</p>;
-  }
-  return (
-    <ul className="flex flex-col gap-3">
-      {result.value.map((reservation) => (
-        <li key={reservation.id} className="flex flex-col gap-3 rounded-md border border-zinc-200 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800">
-          <p>
-            <span className="font-medium">{reservation.productName}</span>
-            <span className="text-zinc-600 dark:text-zinc-400">
-              {" "}
-              · {reservation.quantity} uds · caduca el {formatMadridDateTime(reservation.expiresAt)}
-            </span>
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <DecisionForm
-              action={confirmReservationAction.bind(null, reservation.id)}
-              label="Confirmar"
-              productName={reservation.productName}
-            />
-            <DecisionForm
-              action={cancelReservationAction.bind(null, reservation.id)}
-              label="Cancelar"
-              productName={reservation.productName}
-            />
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
+  const rows: PendingRow[] = result.value.map((reservation) => ({
+    id: reservation.id,
+    productName: reservation.productName,
+    quantity: reservation.quantity,
+    expiresLabel: formatMadridDateTime(reservation.expiresAt),
+  }));
+  return <PendingReservations rows={rows} action={decideReservationAction} />;
 }

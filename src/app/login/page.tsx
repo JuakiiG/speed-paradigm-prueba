@@ -4,10 +4,8 @@ import { createReadOnlySupabaseClient } from "../../lib/supabase/server";
 import { signIn } from "./actions";
 import { LoginForm } from "./login-form";
 
-// Blocks on the server so a signed-in user gets a real redirect (307) to the panel. There is no loading.tsx
-// for this route: a loading file would be sent before the decision and turn the redirect into a streamed one.
-export const instant = false;
-
+// A signed-in user is redirected (307) to the panel before this page renders. There is no loading.tsx for this
+// route: a loading file would be sent before the decision and turn the redirect into a streamed one.
 export default async function LoginPage() {
   if ((await resolveLoginAccess(await createReadOnlySupabaseClient())) === "panel") {
     redirect("/");

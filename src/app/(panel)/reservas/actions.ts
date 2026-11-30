@@ -33,14 +33,24 @@ export async function reserveStockAction(_previous: FormState, formData: FormDat
   redirect("/reservas");
 }
 
-// The reservation id is bound when the page renders the button, so the form cannot point at another reservation.
-// The form state and the form data that the button sends are not needed: the decision depends only on the id.
-export async function confirmReservationAction(reservationId: string): Promise<FormState> {
-  return finishDecision(await confirmReservationFromForm(await createActionSupabaseClient(), reservationId));
-}
+// One action for both buttons of every pending reservation. The id and the decision come from the form (a hidden
+// field and the button that was pressed), so the state lives in the list and a refusal stays visible even when its
+// reservation leaves the list. The data layer checks the id, the session and the shop (RLS), not this wrapper.
+const UNKNOWN_DECISION_MESSAGE = "No se pudo registrar la decisión. Vuelve a intentarlo.";
 
-export async function cancelReservationAction(reservationId: string): Promise<FormState> {
-  return finishDecision(await cancelReservationFromForm(await createActionSupabaseClient(), reservationId));
+export async function decideReservationAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const reservationId = formData.get("reservationId");
+  const decision = formData.get("decision");
+  if (decision !== "confirm" && decision !== "cancel") {
+    return { message: UNKNOWN_DECISION_MESSAGE };
+  }
+
+  const client = await createActionSupabaseClient();
+  const outcome =
+    decision === "confirm"
+      ? await confirmReservationFromForm(client, reservationId)
+      : await cancelReservationFromForm(client, reservationId);
+  return finishDecision(outcome);
 }
 
 function finishDecision(outcome: Result<null>): FormState {

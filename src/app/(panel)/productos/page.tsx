@@ -7,8 +7,6 @@ import { availableStock, isLowStock } from "../../../lib/domain/stock";
 import { createReadOnlySupabaseClient } from "../../../lib/supabase/server";
 
 // Decides the access before it reads a product (same pattern as the panel). The table is read on the server.
-export const instant = false;
-
 export default async function ProductsPage() {
   const client = await createReadOnlySupabaseClient();
   const access = await resolvePanelAccess(client);

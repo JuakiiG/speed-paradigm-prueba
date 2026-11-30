@@ -8,8 +8,6 @@ import { updateProductAction } from "../actions";
 import { ProductForm, type ProductFormValues } from "../product-form";
 
 // Decides the access before it reads the product. An address that is not a product of the shop is "not found".
-export const instant = false;
-
 export default async function ProductEditPage({ params }: PageProps<"/productos/[id]">) {
   const { id } = await params;
   const client = await createReadOnlySupabaseClient();

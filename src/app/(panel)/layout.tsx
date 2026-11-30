@@ -5,10 +5,8 @@ import { resolvePanelAccess } from "../../lib/data/access";
 import { createReadOnlySupabaseClient } from "../../lib/supabase/server";
 import { SectionNav } from "./section-nav";
 
-// The session check must finish before any panel content is rendered, so it blocks on the server
-// (instant = false) instead of streaming behind a Suspense boundary. The decision itself is in resolvePanelAccess.
-export const instant = false;
-
+// The session check is awaited here, with no Suspense boundary above it, so no panel content is sent before the
+// decision. The decision itself is in resolvePanelAccess.
 export default async function PanelLayout({ children }: { children: ReactNode }) {
   const access = await resolvePanelAccess(await createReadOnlySupabaseClient());
   if (access.destination === "login") {

@@ -5,8 +5,6 @@ import { createProductAction } from "../actions";
 import { ProductForm } from "../product-form";
 
 // Decides the access before it shows the form (same pattern as the panel).
-export const instant = false;
-
 export default async function ProductCreatePage() {
   const access = await resolvePanelAccess(await createReadOnlySupabaseClient());
   if (access.destination === "login") {

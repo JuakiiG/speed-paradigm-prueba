@@ -19,10 +19,6 @@ vi.mock("next/headers", () => ({
   headers: async () => doubles.requestHeaders,
 }));
 
-vi.mock("next/server", () => ({
-  connection: async () => undefined,
-}));
-
 vi.mock("@supabase/ssr", async (importOriginal) => {
   const original = await importOriginal<typeof import("@supabase/ssr")>();
   return { ...original, createServerClient: doubles.createServerClient };
