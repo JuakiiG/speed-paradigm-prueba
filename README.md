@@ -7,7 +7,8 @@ Está construida por un **equipo de tres agentes de Claude Code** (orquestador, 
 revisión entre ellos queda escrito en este repositorio: cada ronda de Testing es un fichero en
 [`docs/revisiones/`](docs/revisiones/).
 
-- **Producción**: pendiente de desplegar (aquí irá la URL pública).
+- **Producción**: <https://speed-paradigm-prueba.vercel.app> (desplegada el 1 de diciembre de 2026 desde `main`;
+  funciones de Vercel en Dublín, `dub1`, junto a la base de Supabase en `eu-west-1`, Irlanda).
 - **Usuarios de prueba**: dos, de dos tiendas distintas (para ver el aislamiento). Las credenciales van en el
   formulario de entrega, no en el repositorio.
 - **Pila**: Next.js 16 (App Router, Server Components y Server Actions) · TypeScript estricto · Supabase (Postgres,
@@ -32,7 +33,7 @@ Las garantías que importan viven **en la base de datos**, no en la app:
 | **R1** · Reserva atómica: nunca se aparta más de lo disponible, tampoco con dos peticiones a la vez | Una función SQL comprueba y descuenta en una sola sentencia (`update … where disponible >= cantidad`) | `tests/db/reservas.test.ts` (reservas simultáneas con `Promise.all`) |
 | **R2** · Idempotencia: la misma reserva repetida se registra una vez | `unique (shop_id, idempotency_key)`; la función devuelve la reserva original | `tests/db/reservas.test.ts`; desde la capa de datos, `tests/db/reservas-datos.test.ts` (la misma clave dos veces, en serie y a la vez); el formulario reenvía la misma clave tras un error de campo o un fallo de resultado desconocido (`tests/unit/reserve-form.test.tsx`) |
 | **R3** · Aislamiento por tienda | RLS en todas las tablas; funciones `security definer` con `search_path` vacío y comprobación de tienda | `tests/db/isolation.test.ts`, con **dos usuarios de dos tiendas** |
-| **R4** · Producción pública | Vercel, sin protección de despliegue | Pendiente: se comprueba en incógnito al desplegar |
+| **R4** · Producción pública | Vercel, sin protección de despliegue en producción; el registro público está desactivado también en Supabase Auth | Comprobado el 1/12/2026 en una ventana privada: carga sin el login de Vercel y el usuario de prueba entra |
 | **R5** · Los tres agentes y un ciclo real de revisión | Esta página y `docs/revisiones/` | Tabla de abajo |
 
 ## El equipo de agentes
@@ -147,8 +148,13 @@ encabezado y de su foco, y se aprobó.
   [`docs/ideas.md`](docs/ideas.md).
 - **La caducidad no usa tareas programadas**: una reserva vencida se libera cuando alguien consulta las reservas.
 - **Sin integración continua todavía** (T-01, pendiente): el oráculo se ha ejecutado en local (Windows).
-- **Sin probar todavía**: nada se ha medido en producción (la app aún no está desplegada); el refresco real del
-  token de sesión; un repaso sistemático de teclado, foco visible y modo oscuro.
+- **Medido en producción (1/12/2026)**: rutas protegidas redirigen a `/login` (307) sin sesión; recorrido con un
+  usuario (alta de producto, reserva, rechazo por stock insuficiente, confirmación a pedido, aviso de stock bajo,
+  salir) y con un segundo usuario de otra tienda, que no ve nada del primero; sin sesión, la API devuelve 0 filas en
+  las cuatro tablas; un intento de registro por la API de Auth devuelve 422 (`signup_disabled`). R2 no se fuerza en
+  producción: está cubierto por las pruebas.
+- **Sin probar todavía**: el refresco real del token de sesión; que `POST /salir` rechace un envío desde otro
+  origen detrás de Vercel; un repaso sistemático de teclado, foco visible y modo oscuro.
 
 ## Cómo ejecutarlo en local
 
