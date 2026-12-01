@@ -14,6 +14,23 @@ revisión entre ellos queda escrito en este repositorio: cada ronda de Testing e
 - **Pila**: Next.js 16 (App Router, Server Components y Server Actions) · TypeScript estricto · Supabase (Postgres,
   Auth y RLS) · Vitest · Vercel.
 
+## Revisión en 5 minutos
+
+1. **Abre la app** en <https://speed-paradigm-prueba.vercel.app> con el **usuario A**: su tienda tiene datos de
+   ejemplo (un producto con stock bajo y un pedido). Reserva, confirma o cancela lo que quieras.
+2. **Entra con el usuario B**, de otra tienda, que empieza vacía: no ve nada de lo de A. Eso es RLS en la base, no
+   un filtro de la interfaz.
+3. **El bucle de agentes**: [`CLAUDE.md`](CLAUDE.md) (orquestador), [`develop.md`](.claude/agents/develop.md) y
+   [`testing.md`](.claude/agents/testing.md) (las DIRECTRICES). Un ciclo corto completo: T-02,
+   [ronda 1 · RECHAZADO](docs/revisiones/T-02-ronda-1.md) → [ronda 2 · APROBADO](docs/revisiones/T-02-ronda-2.md).
+   En total, 33 informes de Testing, 22 de ellos rechazos.
+4. **Tres tareas aparecen «sin aprobar»** en el historial (T-03, T-04 y T-07): agotaron las 4 rondas. Como manda
+   `CLAUDE.md` (paso 6), el orquestador paró y escaló a la persona, que decidió cerrarlas así en lugar de rebajar
+   una directriz. Lo pendiente se resolvió en tareas posteriores (T-03b, T-08) o está en
+   [Límites conocidos](#límites-conocidos).
+5. **Antes de entregar**, `npm run verify` (tipos, lint, 451 pruebas y build) dio `LIMPIO` 20 veces seguidas sobre
+   el código final; lo medido en producción está en [Límites conocidos](#límites-conocidos).
+
 ## Qué hace
 
 | Pantalla | Qué permite |
@@ -122,9 +139,10 @@ encabezado y de su foco, y se aprobó.
   no convierte al tipo del parámetro (`1.5`, un uuid mal formado, un entero fuera de rango), responde PostgREST con
   su propio texto, antes de llegar a nuestras funciones. La app no lo provoca: valida en la Server Action antes de
   llamar.
-- **Prueba de estrés de las liberaciones simultáneas** (T-04): el interbloqueo se evita por diseño (las reservas se
-  bloquean en orden de id), pero la prueba que lo vigila no detecta de forma fiable que ese orden falte: entre 0 y 7
-  de cada 10 ejecuciones según la tanda. Con el orden puesto no ha fallado en ninguna medición.
+- **Prueba de estrés de las liberaciones simultáneas** (T-04): con el código actual **pasa siempre** (no ha fallado
+  en ninguna medición, tampoco en las 20 tandas finales). Su límite es otro: el interbloqueo se evita por diseño
+  (las reservas se bloquean en orden de id), y si se quitara ese orden la prueba no siempre lo detectaría (entre 0 y
+  7 de cada 10 ejecuciones, según la tanda). Es decir, vigila el defecto con poca sensibilidad, no es inestable.
 - **Sin Cache Components**: se desactivó en T-08 porque, con él, la respuesta al envío nativo de un formulario no
   traía el aviso en el HTML. El coste es que todas las páginas con datos se generan en cada petición; para una app
   detrás de un inicio de sesión, donde nada es común a dos usuarios, es el comportamiento que se quería.
